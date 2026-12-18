@@ -1,3 +1,5 @@
+> **Current source of truth:** See [Product Workflows and Architecture](docs/PRODUCT_WORKFLOWS_AND_ARCHITECTURE.md) for the approved Telegram-first user flows, business rules, security model, and target architecture. Where the milestone notes below differ, the source-of-truth document takes precedence.
+
 MILESTONE I README
 
 Team Name 
