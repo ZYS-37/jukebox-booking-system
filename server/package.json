@@ -15,7 +15,9 @@
     "db:seed-uat": "node scripts/seedUat.js",
     "db:verify-uat-seed": "node scripts/verifyUatSeed.js",
     "bot:inspect-uat": "node scripts/inspectUatBot.js",
-    "auth:smoke-uat": "node scripts/smokeAuthUat.js"
+    "auth:smoke-uat": "node scripts/smokeAuthUat.js",
+    "approval:smoke-uat": "node scripts/smokeApprovalUat.js",
+    "bot:register-webhook-uat": "node scripts/registerUatWebhook.js"
   },
   "keywords": [],
   "author": "",

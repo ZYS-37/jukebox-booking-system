@@ -1,0 +1,9 @@
+{
+  "schedules": {
+    "outbox-retry": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/internal/outbox",
+      "requestMethod": "GET"
+    }
+  }
+}

@@ -35,7 +35,7 @@ async function findOrCreateUser(identity) {
     `INSERT INTO users (telegram_user_id, telegram_username, display_name, status)
      VALUES ($1, $2, $3, 'onboarding')
      ON CONFLICT (telegram_user_id) DO UPDATE
-       SET telegram_username = COALESCE(EXCLUDED.telegram_username, users.telegram_username),
+       SET telegram_username = EXCLUDED.telegram_username,
            updated_at = NOW()
      RETURNING id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified`,
     [identity.telegramId, identity.username, identity.name]

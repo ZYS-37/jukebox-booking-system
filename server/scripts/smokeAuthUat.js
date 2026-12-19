@@ -5,10 +5,10 @@ const { pool } = require('../db')
 const app = require('../index')
 const { requireUatEnvironment, parseTelegramId } = require('./uatGuard')
 
-function signedInitData(id, token) {
+function signedInitData(id, token, username = null) {
   const fields = {
     auth_date: String(Math.floor(Date.now() / 1000)),
-    user: JSON.stringify({ id: Number(id), first_name: 'UAT' })
+    user: JSON.stringify({ id: Number(id), first_name: 'UAT', ...(username ? { username } : {}) })
   }
   const checkString = Object.entries(fields).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`).join('\n')
@@ -49,9 +49,16 @@ async function smokeAuthUat() {
     const afterLogout = await request(app).get('/api/session').set('Cookie', cookie)
     if (afterLogout.body.authenticated !== false) throw new Error('Session remained active after logout.')
     if (process.env.CI === 'true' && process.env.AUTH_SMOKE_ONBOARDING === 'true') {
+      const missingHandle = await request(app).post('/api/auth/telegram/miniapp').set('Origin', origin)
+        .send({ initData: signedInitData('900000098', token) })
+      const missingCookie = missingHandle.headers['set-cookie']?.find(value => value.startsWith('jb_session='))?.split(';')[0]
+      if (missingHandle.status !== 200 || !missingCookie) throw new Error('No-handle account setup failed.')
+      const noHandleSubmission = await request(app).post('/api/onboarding').set('Origin', origin).set('Cookie', missingCookie)
+        .send({ display_name: 'No Handle' })
+      if (noHandleSubmission.status !== 409) throw new Error('No-handle application was accepted.')
       const testId = '900000099'
       const first = await request(app).post('/api/auth/telegram/miniapp').set('Origin', origin)
-        .send({ initData: signedInitData(testId, token) })
+        .send({ initData: signedInitData(testId, token, 'ci_resident') })
       if (first.status !== 200 || first.body.user?.status !== 'onboarding') {
         throw new Error(`New user onboarding smoke failed with HTTP ${first.status}.`)
       }

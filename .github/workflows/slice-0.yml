@@ -73,5 +73,10 @@ jobs:
           NODE_ENV: production
           AUTH_SMOKE_ONBOARDING: 'true'
         run: npm --prefix server run auth:smoke-uat
+      - name: Verify web and Telegram approval against PostgreSQL
+        env:
+          CI: 'true'
+          NODE_ENV: production
+        run: npm --prefix server run approval:smoke-uat
       - name: Build frontend
         run: npm --prefix client run build

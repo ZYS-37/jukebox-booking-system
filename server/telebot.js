@@ -1,54 +1,10 @@
-const telegramBot = require('node-telegram-bot-api');
-const teleToken = process.env.TELEGRAMBOT_TOKEN;
-const telegramEnabled = process.env.ENABLE_TELEGRAMBOT === 'true';
-const bot = new telegramBot(teleToken);
-const baseUrl = 'https://jukebox-booking-system.onrender.com';
+const { telegramCall } = require('./telegramApi')
 
-if (telegramEnabled && baseUrl) {
-  bot.setWebHook(`${baseUrl}/bot${teleToken}`)
-    .then(() => console.log('Webhook set:', `${baseUrl}/bot${teleToken}`))
-    .catch(err => console.error('setWebHook failed:', err));
-} else {
-  console.log('Telegram webhook not set (disabled or no base URL).');
-}
-
-bot.getMe()
-  .then(me => console.log('Bot username:', me.username))
-  .catch(err => console.error('getMe failed:', err));
-
-bot.on('webhook_error', err => {
-  console.error('WEBHOOK ERROR:', err);
-});
-
-bot.on('error', err => {
-  console.error('BOT ERROR:', err);
-});
-
-if (telegramEnabled) {
-  bot.onText(/\/start/, (msg) => {
-    bot.sendMessage(msg.chat.id, "Welcome to Jukebox Booking System's notification bot! Please reply with your NUS email to enable notifications!");
-  });
-
-  bot.on('message', (msg) => {
-    if (msg.text === '/start') return;
-    const format = /^e\d{7}@u\.nus\.edu$/
-
-    if (format.test(msg.text)) {
-      const db = require('./db')
-      db.query(
-        'UPDATE users SET telegram_chat_id = ? WHERE email = ?',
-        [msg.chat.id, msg.text],
-        (err, result) => {
-          if (err || result.affectedRows === 0) {
-            bot.sendMessage(msg.chat.id, 'Email not found. Please ensure you have signed up and your account has been approved by the admin.')
-          } else {
-            bot.sendMessage(msg.chat.id, 'Account linked! You will now receive booking notifications here.')
-          }
-        }
-      )
-    } else {
-      bot.sendMessage(msg.chat.id, 'Invalid email format. Please use your NUS email (e.g. e1234567@u.nus.edu)')
-    }
+// Legacy notification templates remain available for the booking migration.
+// The webhook handles private-chat linking without email.
+const bot = {
+  sendMessage: (chatId, message, options = {}) => telegramCall('sendMessage', {
+    chat_id: chatId, text: message, ...options
   })
 }
 
@@ -165,9 +121,9 @@ function BidLost(chatId, bandName, slotDate, slotTime, reason) {
     `❌ <b>Bid Not Successful</b>\n\nHi ${bandName}, your bid for <b>${formatDate(slotDate)} ${formatTime(slotTime)}</b> was unsuccessful.\n\nReason: <b>${reason}</b>\n\nBetter luck next week! 🎸`)
 }
 
-function AdminNewUserPending(chatId, username, email) {
+function AdminNewUserPending(chatId, username, telegramId) {
   sendMessage(chatId,
-    `🔔 <b>New User Pending Approval!</b>\n\n<b>${username}</b> (${email}) has just signed up and is waiting for approval.\n\nPlease log in to the admin panel to approve or reject.`)
+    `🔔 <b>New User Pending Approval!</b>\n\n<b>${username}</b> (Telegram ID ${telegramId}) has signed up and is waiting for approval.\n\nPlease open the admin panel to approve or reject.`)
 }
 
 function AdminRunAllocationReminder(chatId) {

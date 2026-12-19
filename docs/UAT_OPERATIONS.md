@@ -98,6 +98,18 @@ Before deploying Slice 1, set these **Production** variables on the **API** Verc
 
 The local `auth:smoke-uat` command verified the approved admin's Mini App signature exchange, database session, logout, and OIDC start redirect against Neon. It removes the test session. Automated tests cover tampered and expired Mini App data, invalid OIDC claims and signatures, and tampered flow cookies. The updated GitHub Actions workflow passed for commit `dad8522`, including new-user onboarding and one pending approval request in a disposable database. The first admin confirmed successful browser OIDC and Telegram Mini App sign-ins on the public UAT frontend; a read-only Neon check found two active sessions on that seeded admin account. A separate real tester confirmed the pending roster-check screen after onboarding; read-only Neon counts found one pending account, one pending approval request, and one queued approval event. Delivery and admin decisions begin in Slice 2.
 
+## Slice 2 approval rollout
+
+The trusted roster lookup uses the applicant's last-seen Telegram `@username`. The numeric Telegram ID remains the account key after approval. A later username change does not revoke the account. Applicants without a username must set one in Telegram and reopen the app before submitting for approval. The admin queue shows the handle and numeric ID; approving requires the admin to confirm the roster match. Rejecting does not require a match.
+
+1. In the **API** Vercel project's Production environment, set `TELEGRAM_WEBHOOK_SECRET` and `CRON_SECRET` to the random values in the ignored local `server/.env`. Set `OUTBOX_WORKER_ENABLED=false` until the webhook and deployment checks pass. Redeploy after changing variables. The frontend project does not need these values.
+2. Deploy the UAT branch. Check `/api/ping`, `/api/ready`, and that a request to `/api/telegram/webhook` without the secret header returns 403. Sign in as the approved admin to check the pending account queue. Do not approve an applicant until the trusted roster has been checked.
+3. Register `https://jukebox-booking-system-pq8b.vercel.app/api/telegram/webhook` with BotFather's UAT bot using Telegram `setWebhook`, passing the `secret_token` from `TELEGRAM_WEBHOOK_SECRET`. Verify `getWebhookInfo` reports this URL and no error. The webhook accepts private `/start` messages to save a notification chat ID; users should send `/start` to the bot if they want status messages. Once registered, `getUpdates` and `bot:inspect-uat` cannot read updates until the webhook is removed.
+4. Set `OUTBOX_WORKER_ENABLED=true` in the API Production environment and redeploy. An onboarding request immediately dispatches its approval message; the Vercel Schedule in `server/vercel.json` retries due failures every 15 minutes. `CRON_SECRET` protects the internal retry route. The worker limits each run and stops retrying an event after eight failed attempts. Review `outbox_events` for `failed` or `dead` rows if a message is missing.
+5. Check one account through the web admin queue and another through the Telegram buttons. The pending request must be decided once, with an audit event identifying the actor and source. For an account without a private chat, the web status still updates; a direct bot message requires `/start`.
+
+No bot token, database URL, webhook secret, or scheduler secret belongs in this document or chat. [Telegram webhook setup](https://core.telegram.org/bots/api#setwebhook), [Vercel Schedules](https://vercel.com/docs/schedules).
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

@@ -140,7 +140,7 @@ The user must provide:
 - Preferred display name.
 - Any roster-matching information selected by the club, such as room or cohort, if configured.
 
-The verified Telegram user ID is the sole account key. Admins compare the submitted profile and Telegram identity with their trusted roster; the application does not import or require an email address.
+The verified Telegram user ID is the sole account key. Admins match the Telegram handle supplied by verified Telegram authentication against their trusted roster. The handle is a mutable, last-seen lookup aid; the numeric Telegram ID remains authoritative after approval. A changed handle does not change or revoke the account. If no handle is available, approval waits until the applicant sets one and opens the app again. The application does not import or require an email address.
 
 ## 6. Authentication and session workflows
 
@@ -199,7 +199,7 @@ Only pre-registered origins and callback URLs may participate in the web login f
    - Display name.
    - Telegram user ID.
    - Telegram display information.
-   - Roster fields.
+   - Last-seen Telegram handle for roster matching.
    - Current MR-certification selection, if any.
 4. The message offers these actions:
    - **Approve and certify**.
@@ -219,7 +219,7 @@ If another admin has already processed the request, the callback returns the exi
 
 1. An administrator opens the pending-users view.
 2. The page requests pending approval records from the API.
-3. The administrator matches the Telegram account and supplied profile against the trusted roster outside the application.
+3. The administrator matches the last-seen Telegram handle against the trusted roster outside the application. The interface also shows the immutable Telegram ID for audit.
 4. The administrator approves, approves and certifies, or rejects the applicant.
 5. The web endpoint invokes the same approval service used by the Telegram callback.
 6. The API records the action with source `web` and emits the same notification event.
@@ -657,8 +657,7 @@ PATCH /api/me/profile
 
 ```text
 GET  /api/admin/approval-requests
-POST /api/admin/approval-requests/:id/approve
-POST /api/admin/approval-requests/:id/reject
+POST /api/admin/approval-requests/:id/decision
 POST /api/admin/users/:id/suspend
 POST /api/admin/users/:id/restore
 POST /api/admin/users/:id/certification

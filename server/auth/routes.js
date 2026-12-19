@@ -3,6 +3,8 @@ const crypto = require('crypto')
 const { withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 const { verifyMiniAppData, verifyTelegramIdToken, exchangeTelegramCode } = require('./telegram')
+const { sameOrigin } = require('./guards')
+const { dispatchOutbox } = require('../outboxWorker')
 const {
   FLOW_COOKIE, cookieSettings, publicUser, findOrCreateUser,
   createSession, readSession, revokeSession, signFlow, readFlow
@@ -17,15 +19,6 @@ function authConfig() {
     TELEGRAM_OIDC_CLIENT_SECRET: clientSecret, TELEGRAM_OIDC_REDIRECT_URI: redirectUri,
     SESSION_SECRET: sessionSecret } = process.env
   return { botToken, clientId, clientSecret, redirectUri, sessionSecret }
-}
-
-function sameOrigin(req, res, next) {
-  let expected
-  try { expected = new URL(process.env.PUBLIC_APP_URL).origin } catch { expected = null }
-  if (process.env.NODE_ENV === 'production' && (!expected || req.get('origin') !== expected)) {
-    return res.status(403).json({ error: 'Origin not allowed.' })
-  }
-  next()
 }
 
 router.post('/auth/telegram/miniapp', sameOrigin, asyncRoute(async (req, res) => {
@@ -115,8 +108,9 @@ router.post('/onboarding', sameOrigin, asyncRoute(async (req, res) => {
     return res.status(400).json({ error: 'Enter a display name of 2–80 characters.' })
   }
   const user = await withTransaction(async client => {
-    const locked = await client.query('SELECT status FROM users WHERE id = $1 FOR UPDATE', [session.user.id])
+    const locked = await client.query('SELECT status, telegram_username FROM users WHERE id = $1 FOR UPDATE', [session.user.id])
     if (locked.rows[0]?.status !== 'onboarding') return null
+    if (!locked.rows[0].telegram_username) return { missingHandle: true }
     const updated = await client.query(
       `UPDATE users SET display_name = $1, status = 'pending', updated_at = NOW()
        WHERE id = $2 RETURNING id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified`,
@@ -134,6 +128,8 @@ router.post('/onboarding', sameOrigin, asyncRoute(async (req, res) => {
     return updated.rows[0]
   })
   if (!user) return res.status(409).json({ error: 'Profile already submitted.' })
+  if (user.missingHandle) return res.status(409).json({ error: 'Set a public Telegram username and reopen the app.' })
+  await dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
   res.json({ user: publicUser(user) })
 }))
 

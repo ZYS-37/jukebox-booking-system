@@ -3,6 +3,9 @@ const helmet = require('helmet')
 require('dotenv').config()
 const { pool } = require('./db')
 const authRoutes = require('./auth/routes')
+const approvalRoutes = require('./approval/routes')
+const telegramWebhook = require('./telegramWebhook')
+const { dispatchOutbox } = require('./outboxWorker')
 
 const app = express()
 app.set('trust proxy', 1)
@@ -29,6 +32,15 @@ app.get('/api/ready', async (req, res) => {
 })
 
 app.use('/api', authRoutes)
+app.use('/api/admin', approvalRoutes)
+app.use('/api/telegram', telegramWebhook)
+
+app.get('/api/internal/outbox', async (req, res, next) => {
+  if (!process.env.CRON_SECRET || req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+    return res.status(403).json({ error: 'Forbidden.' })
+  }
+  try { res.json({ processed: await dispatchOutbox({ limit: 20 }) }) } catch (error) { next(error) }
+})
 
 app.use((err, req, res, next) => {
   console.error(err)

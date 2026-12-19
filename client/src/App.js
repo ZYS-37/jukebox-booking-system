@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
+import AdminApprovals from './AdminApprovals'
 
 const shell = { maxWidth: 540, margin: '8vh auto', padding: 24, fontFamily: 'system-ui, sans-serif', lineHeight: 1.5 }
 const button = { padding: '10px 16px', borderRadius: 8, border: 0, background: '#2979d1', color: '#fff', cursor: 'pointer' }
@@ -17,12 +18,14 @@ function Onboarding() {
   }
   return <>
     <h2>Complete your profile</h2>
-    <p>Use the name that admins can match against the trusted resident roster. No email is needed.</p>
+    <p>Admins will match your Telegram handle against the trusted resident roster. No email is needed.</p>
+    <p>Handle from Telegram: <strong>{user.username ? `@${user.username}` : 'Not set'}</strong></p>
+    {!user.username && <p role="status">Set a public Telegram username in Telegram settings, then close and reopen this app before submitting.</p>}
     <form onSubmit={submit}>
       <label htmlFor="display-name">Preferred display name</label><br />
       <input id="display-name" value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={80}
         style={{ width: '100%', boxSizing: 'border-box', padding: 10, margin: '8px 0 16px' }} />
-      <button style={button} disabled={saving}>{saving ? 'Submitting…' : 'Submit for approval'}</button>
+      <button style={button} disabled={saving || !user.username}>{saving ? 'Submitting…' : 'Submit for approval'}</button>
     </form>
     {error && <p role="alert">{error}</p>}
   </>
@@ -42,10 +45,14 @@ function Content() {
       <a href="/api/auth/telegram/login" style={{ ...button, display: 'inline-block', textDecoration: 'none' }}>Log in with Telegram</a>
     </>}
     {!loading && user?.status === 'onboarding' && <Onboarding />}
-    {!loading && user?.status === 'pending' && <p role="status">Your request is awaiting an admin’s roster check.</p>}
+    {!loading && user?.status === 'pending' && <>
+      <p role="status">Your request is awaiting an admin’s roster check.</p>
+      {!user.username && <p>Set a public Telegram username in Telegram settings, then close and reopen this app so the admin can match your handle.</p>}
+    </>}
     {!loading && user?.status === 'approved' && <>
       <p>Signed in as {user.display_name} ({user.role}).</p>
       <p>Booking screens will be enabled in the next UAT slices.</p>
+      {user.role === 'admin' && <AdminApprovals />}
     </>}
     {!loading && user && <p><button onClick={logout} style={{ ...button, background: '#4d5966' }}>Log out</button></p>}
   </main>
