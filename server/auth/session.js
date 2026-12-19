@@ -25,8 +25,7 @@ function publicUser(row) {
     username: row.telegram_username,
     display_name: row.display_name,
     role: row.role,
-    status: row.status,
-    is_mr_certified: row.is_mr_certified
+    status: row.status
   }
 }
 
@@ -37,7 +36,7 @@ async function findOrCreateUser(identity) {
      ON CONFLICT (telegram_user_id) DO UPDATE
        SET telegram_username = EXCLUDED.telegram_username,
            updated_at = NOW()
-     RETURNING id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified`,
+     RETURNING id, telegram_user_id, telegram_username, display_name, role, status`,
     [identity.telegramId, identity.username, identity.name]
   )
   return result.rows[0]
@@ -65,7 +64,7 @@ async function readSession(req) {
   )
   if (!session.rows[0]) return null
   const user = await pool.query(
-    `SELECT id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified
+    `SELECT id, telegram_user_id, telegram_username, display_name, role, status
      FROM users WHERE id = $1`,
     [session.rows[0].user_id]
   )

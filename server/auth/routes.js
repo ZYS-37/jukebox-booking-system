@@ -113,7 +113,7 @@ router.post('/onboarding', sameOrigin, asyncRoute(async (req, res) => {
     if (!locked.rows[0].telegram_username) return { missingHandle: true }
     const updated = await client.query(
       `UPDATE users SET display_name = $1, status = 'pending', updated_at = NOW()
-       WHERE id = $2 RETURNING id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified`,
+       WHERE id = $2 RETURNING id, telegram_user_id, telegram_username, display_name, role, status`,
       [displayName, session.user.id]
     )
     const request = await client.query(

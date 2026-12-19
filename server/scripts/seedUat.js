@@ -20,7 +20,7 @@ async function seedUat() {
     ['UAT_LEADER_2_TELEGRAM_ID', 'UAT Leader 2', 'band'],
     ['UAT_RESIDENT_1_TELEGRAM_ID', 'UAT Resident 1', 'individual'],
     ['UAT_RESIDENT_2_TELEGRAM_ID', 'UAT Resident 2', 'individual'],
-    ['UAT_UNCERTIFIED_TELEGRAM_ID', 'UAT Member 3', 'individual']
+    ['UAT_MEMBER_3_TELEGRAM_ID', 'UAT Member 3', 'individual']
   ]
   const ids = specs.map(([name]) => parseTelegramId(process.env[name], name))
   const adminId = parseTelegramId(process.env.UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID, 'UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID')
@@ -31,13 +31,13 @@ async function seedUat() {
     for (let i = 0; i < specs.length; i++) {
       const [, name, role] = specs[i]
       const result = await client.query(
-        `INSERT INTO users (telegram_user_id, display_name, role, status, is_mr_certified)
-         VALUES ($1, $2, $3, 'approved', $4)
+        `INSERT INTO users (telegram_user_id, display_name, role, status)
+         VALUES ($1, $2, $3, 'approved')
          ON CONFLICT (telegram_user_id) DO UPDATE
            SET display_name = EXCLUDED.display_name, role = EXCLUDED.role,
-               status = 'approved', is_mr_certified = EXCLUDED.is_mr_certified, updated_at = NOW()
+               status = 'approved', updated_at = NOW()
          RETURNING id`,
-        [ids[i], name, role, true]
+        [ids[i], name, role]
       )
       users.push(result.rows[0].id)
     }

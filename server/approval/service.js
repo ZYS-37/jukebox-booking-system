@@ -8,7 +8,7 @@ class ApprovalError extends Error {
   }
 }
 
-const ACTIONS = new Set(['approve', 'approve_certify', 'reject'])
+const ACTIONS = new Set(['approve', 'reject'])
 
 async function decideApproval({ requestId, actorUserId, action, source, rosterConfirmed, reason = null, botTokenHash = null }) {
   if (!/^[1-9]\d*$/.test(String(requestId)) || !ACTIONS.has(action) || !['web', 'telegram'].includes(source)) {
@@ -41,7 +41,7 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
 
     const result = await client.query(
       `SELECT r.id, r.user_id, r.status, r.decided_by,
-              u.status AS user_status, u.telegram_username, u.is_mr_certified
+              u.status AS user_status, u.telegram_username
        FROM approval_requests r JOIN users u ON u.id = r.user_id
        WHERE r.id = $1 FOR UPDATE OF r, u`,
       [requestId]
@@ -51,7 +51,7 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
     if (request.status !== 'pending') {
       return {
         requestId: String(request.id), userId: request.user_id,
-        status: request.status, certified: request.is_mr_certified, alreadyDecided: true
+        status: request.status, alreadyDecided: true
       }
     }
     if (request.user_status !== 'pending') throw new ApprovalError('Account is no longer pending.', 409)
@@ -60,10 +60,9 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
     }
 
     const status = action === 'reject' ? 'rejected' : 'approved'
-    const certified = status === 'approved'
     await client.query(
-      `UPDATE users SET status = $1, is_mr_certified = $2, updated_at = NOW() WHERE id = $3`,
-      [status, certified, request.user_id]
+      `UPDATE users SET status = $1, updated_at = NOW() WHERE id = $2`,
+      [status, request.user_id]
     )
     await client.query(
       `UPDATE approval_requests SET status = $1, decided_by = $2, decision_reason = $3,
@@ -81,9 +80,9 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
     await appendOutboxEvent(client, {
       type: 'user.approval_decided', aggregateId: request.user_id,
       deduplicationKey: `approval-decision:${request.id}`,
-      payload: { requestId: String(request.id), status, certified }
+      payload: { requestId: String(request.id), status }
     })
-    return { requestId: String(request.id), userId: request.user_id, status, certified, alreadyDecided: false }
+    return { requestId: String(request.id), userId: request.user_id, status, alreadyDecided: false }
   })
 }
 
@@ -116,10 +115,7 @@ async function changeAccountStatus({ userId, actorUserId, action, source, reason
       )
       if (!others.rows.length) throw new ApprovalError('Assign another active admin before suspending yourself.', 409)
     }
-    await client.query(
-      `UPDATE users SET status = $1,
-         is_mr_certified = CASE WHEN $1 = 'approved' THEN TRUE ELSE is_mr_certified END,
-         updated_at = NOW() WHERE id = $2`, [status, user.id])
+    await client.query('UPDATE users SET status = $1, updated_at = NOW() WHERE id = $2', [status, user.id])
     if (action === 'suspend') {
       await client.query('UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [user.id])
     }

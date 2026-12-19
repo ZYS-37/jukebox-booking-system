@@ -257,8 +257,7 @@ router.post('/book', (req, res) => {
             id,
             username,
             role,
-            status,
-            is_mr_certified
+            status
         FROM users
         WHERE id = ?
     `
@@ -283,14 +282,6 @@ router.post('/book', (req, res) => {
         if (user.status !== 'approved') {
             return res.status(403).json({
                 message: 'Only approved users can book self-practice slots.'
-            })
-        }
-
-        // mr certification test(i think no need but for safety i still added)
-        // Even if someone calls the API directly, non-certified users cannot book.
-        if (!user.is_mr_certified) {
-            return res.status(403).json({
-                message: 'Only MR-certified users can book self-practice slots.'
             })
         }
 

@@ -54,7 +54,7 @@ async function fanOutDecision(event) {
         type: 'telegram.applicant_result', aggregateId: requestId,
         deduplicationKey: `applicant-result:${requestId}`,
         payload: { requestId: String(requestId), chatId: String(applicant.rows[0].telegram_private_chat_id),
-          status: event.payload.status, certified: event.payload.certified }
+          status: event.payload.status }
       })
     }
     const prompts = await client.query(

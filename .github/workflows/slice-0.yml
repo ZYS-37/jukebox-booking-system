@@ -33,7 +33,7 @@ jobs:
       UAT_LEADER_2_TELEGRAM_ID: '900000003'
       UAT_RESIDENT_1_TELEGRAM_ID: '900000004'
       UAT_RESIDENT_2_TELEGRAM_ID: '900000005'
-      UAT_UNCERTIFIED_TELEGRAM_ID: '900000006'
+      UAT_MEMBER_3_TELEGRAM_ID: '900000006'
       TELEGRAM_BOT_TOKEN: '12345:test-only-bot-token'
       TELEGRAM_OIDC_CLIENT_ID: '12345'
       TELEGRAM_OIDC_CLIENT_SECRET: 'test-only-oidc-secret'
@@ -58,6 +58,10 @@ jobs:
           npm --prefix server run db:check-schema
           npm --prefix server run db:verify-constraints
           npm --prefix server run db:verify-outbox
+      - name: Verify legacy certification column removal
+        env:
+          CI: 'true'
+        run: npm --prefix server run db:smoke-remove-certification
       - name: Verify repeatable admin and representative seed
         run: |
           npm --prefix server run db:bootstrap-admin

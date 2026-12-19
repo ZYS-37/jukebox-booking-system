@@ -37,7 +37,7 @@ Use these entities and minimum fields. Add details only when a later slice needs
 
 | Table | Slice 0 fields and constraints |
 | --- | --- |
-| `users` | `id`, unique `telegram_user_id BIGINT`, separate nullable `telegram_private_chat_id BIGINT`, display name, role, status, MR certification, timestamps. Account states include `onboarding`, `pending`, `approved`, `rejected`, `suspended`. |
+| `users` | `id`, unique `telegram_user_id BIGINT`, separate nullable `telegram_private_chat_id BIGINT`, display name, role, status, timestamps. Account states include `onboarding`, `pending`, `approved`, `rejected`, `suspended`. |
 | `sessions` | Hashed opaque token, user FK, created/expiry/last-used/revoked timestamps. No plaintext token in the database. |
 | `approval_requests`, `approval_events` | Applicant FK, status, decision actor/source/timestamp, optional reason; append-only decision history. |
 | `bands`, `band_members` | Name, type, active flag, leader/member relationships. |

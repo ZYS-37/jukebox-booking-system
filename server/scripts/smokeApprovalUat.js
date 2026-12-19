@@ -62,7 +62,7 @@ async function run() {
       .set('Origin', process.env.PUBLIC_APP_URL).set('Cookie', adminCookie)
       .send({ action: 'approve', roster_confirmed: true })
     assert.equal(web.status, 200)
-    assert.equal(web.body.certified, true)
+    assert.equal(web.body.status, 'approved')
     const repeat = await request(app).post(`/api/admin/approval-requests/${webRequestId}/decision`)
       .set('Origin', process.env.PUBLIC_APP_URL).set('Cookie', adminCookie)
       .send({ action: 'approve', roster_confirmed: true })
@@ -129,10 +129,6 @@ async function run() {
       assert.equal(approved.status, 200)
       const final = await pool.query('SELECT status FROM approval_requests WHERE id = $1', [botRequestId])
       assert.equal(final.rows[0].status, 'approved')
-      const botMember = await pool.query(
-        `SELECT is_mr_certified FROM users WHERE id = (SELECT user_id FROM approval_requests WHERE id = $1)`,
-        [botRequestId])
-      assert.equal(botMember.rows[0].is_mr_certified, true)
       const botAudit = await pool.query('SELECT source, action FROM approval_events WHERE request_id = $1', [botRequestId])
       assert.deepEqual(botAudit.rows, [{ source: 'telegram', action: 'approved' }])
     } finally { global.fetch = originalFetch }

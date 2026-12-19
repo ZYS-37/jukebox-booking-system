@@ -20,7 +20,7 @@ The following decisions are settled for the initial production release:
 1. **Telegram is the identity provider.** Every account is linked to one immutable Telegram user ID.
 2. **There are no application passwords.** Password login, password resets, and password storage are not part of the new system.
 3. **Accounts use Telegram IDs only.** No email address is collected, stored, matched, or used in any account, approval, booking, or notification process.
-4. **Admins verify eligibility against a trusted roster.** Admin approval is the authoritative check that a Telegram user is an eligible RVRC member. Every approved account, including an administrator, is treated as MR-certified; there is no separate certification decision.
+4. **Admins verify eligibility against a trusted roster.** Admin approval is the authoritative check that a Telegram user is an eligible RVRC member. Every approved account, including an administrator, may request an individual slot. There is no separate certification state.
 5. **The same React application serves both access paths.** It runs as a Telegram Mini App and as a conventional website.
 6. **Mini App users authenticate from signed Telegram initialization data.** Website users authenticate with Telegram Login/OIDC.
 7. **Admin approval is available in Telegram and on the web.** Both surfaces invoke the same backend approval service and produce the same audit record.
@@ -552,7 +552,7 @@ The logical architecture does not depend on these specific hosting vendors.
 
 ### 16.1 Identity and administration
 
-- `users`: Unique Telegram user ID, Telegram private chat ID, display/profile fields, and role and status; no email field. The legacy certification flag is retained for compatibility and set to true on approval.
+- `users`: Unique Telegram user ID, Telegram private chat ID, display/profile fields, role, and status; no email or certification field.
 - `sessions`: Hashed opaque session tokens, expiry, usage, and revocation.
 - `approval_requests`: Current approval request and decision state.
 - `approval_events`: Append-only approval history, including historical certification entries.

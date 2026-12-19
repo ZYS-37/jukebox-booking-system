@@ -30,7 +30,7 @@ async function checkSchema(client = pool) {
     if (!columnSet.has(required)) throw new Error(`Missing column: ${required}`)
   }
   for (const legacy of [
-    'users.email', 'users.password', 'bookings.slot_category',
+    'users.email', 'users.password', 'users.is_mr_certified', 'bookings.slot_category',
     'bookings.band_confirmation_status', 'bookings.band_confirmation_deadline'
   ]) {
     if (columnSet.has(legacy)) throw new Error(`Legacy column remains: ${legacy}`)
@@ -42,11 +42,6 @@ async function checkSchema(client = pool) {
   const indexSet = new Set(indexes.rows.map(row => row.indexname))
   for (const name of ['bookings_one_confirmed_per_slot', 'booking_weeks_monday_unique']) {
     if (!indexSet.has(name)) throw new Error(`Missing required index: ${name}`)
-  }
-  const constraints = await client.query(
-    `SELECT conname FROM pg_constraint WHERE conrelid = 'users'::regclass`)
-  if (!constraints.rows.some(row => row.conname === 'users_approved_certified')) {
-    throw new Error('Missing approved-account certification constraint.')
   }
   return { version: 1, tableCount: requiredTables.length }
 }

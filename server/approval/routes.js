@@ -11,7 +11,7 @@ router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
 router.get('/approval-requests', requireAdmin, asyncRoute(async (req, res) => {
   const result = await pool.query(
     `SELECT r.id, r.status, r.created_at, r.decided_at,
-            u.telegram_user_id, u.telegram_username, u.display_name, u.is_mr_certified
+            u.telegram_user_id, u.telegram_username, u.display_name
      FROM approval_requests r JOIN users u ON u.id = r.user_id
      WHERE r.status = 'pending' ORDER BY r.created_at ASC, r.id ASC LIMIT 100`
   )
@@ -34,7 +34,7 @@ router.get('/users', requireAdmin, asyncRoute(async (req, res) => {
     return res.status(400).json({ error: 'Choose approved or suspended accounts.' })
   }
   const result = await pool.query(
-    `SELECT id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified
+    `SELECT id, telegram_user_id, telegram_username, display_name, role, status
      FROM users WHERE status = $1 ORDER BY display_name, id LIMIT 100`, [status]
   )
   res.json({ users: result.rows.map(row => ({ ...row, telegram_user_id: String(row.telegram_user_id) })) })

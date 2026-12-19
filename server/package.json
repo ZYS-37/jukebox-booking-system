@@ -20,7 +20,8 @@
     "bot:register-webhook-uat": "node scripts/registerUatWebhook.js",
     "bidding:smoke-uat": "node scripts/smokeBiddingUat.js",
     "booking:smoke-uat": "node scripts/smokeBookingRequestsUat.js",
-    "db:backfill-approved-certification": "node scripts/backfillApprovedCertification.js"
+    "db:remove-certification": "node scripts/removeCertificationUat.js",
+    "db:smoke-remove-certification": "node scripts/smokeRemoveCertificationUat.js"
   },
   "keywords": [],
   "author": "",

@@ -1911,7 +1911,6 @@ router.get('/users', (req, res) => {
       email,
       role,
       status,
-      is_mr_certified,
       telegram_chat_id,
       username_change_count,
       last_username_changed_at,
@@ -2227,8 +2226,7 @@ router.get('/pending-users', (req, res) => {
             username,
             email,
             role,
-            status,
-            is_mr_certified
+            status
         FROM users
         WHERE status = 'pending'
         ORDER BY id DESC
@@ -2250,7 +2248,7 @@ router.get('/pending-users', (req, res) => {
 // admin approves a pending signup request
 //POST /api/admin/approve-user
 router.post('/approve-user', (req,res) => {
-    const { user_id, role, is_mr_certified } = req.body
+    const { user_id, role } = req.body
 
     const validRoles = [ 'admin', 'band', 'individual']
 
@@ -2268,19 +2266,16 @@ router.post('/approve-user', (req,res) => {
         })
     }
 
-    const certified = Boolean(is_mr_certified)
-
     const sql = `
         UPDATE users
         SET
             status = 'approved',
-            role = ?,
-            is_mr_certified = ?
+            role = ?
         WHERE id = ?
             AND status = 'pending'
     `
 
-    db.query(sql, [finalRole, certified, user_id], (err, result) => {
+    db.query(sql, [finalRole, user_id], (err, result) => {
         if (err) {
             console.error(err)
             return res.status(500).json({
@@ -2305,8 +2300,7 @@ router.post('/approve-user', (req,res) => {
         res.json({
             message: 'User approved successfully!',
             user_id,
-            role: finalRole,
-            is_mr_certified: certified
+            role: finalRole
         })
       })
     })

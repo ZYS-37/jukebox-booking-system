@@ -348,7 +348,7 @@ function Admin({ user, effectsProps }) {
     fetch(`${API_URL}/api/admin/approve-user`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: userId, role: 'individual', is_mr_certified: true })
+      body: JSON.stringify({ user_id: userId, role: 'individual' })
     })
       .then(res => res.json())
       .then(() => { setPendingUsers(pendingUsers.filter(u => u.id !== userId)); refreshUsers() })
@@ -623,7 +623,7 @@ function Admin({ user, effectsProps }) {
                   <Card className="p-4 flex justify-between items-center">
                     <div>
                       <p className="text-sm font-medium text-navy">{pendingUsers.length} users pending approval</p>
-                      <p className="text-xs text-navy opacity-50 mt-1">Awaiting MR certification check</p>
+                      <p className="text-xs text-navy opacity-50 mt-1">Awaiting roster check</p>
                     </div>
                     <Badge variant="pink">Urgent</Badge>
                   </Card>
@@ -1389,9 +1389,6 @@ function Admin({ user, effectsProps }) {
                             <div>
                               <p className="text-sm font-medium text-navy">{u.username}</p>
                               <p className="text-xs text-navy opacity-50">{u.email}</p>
-                              <Badge variant={u.is_mr_certified ? 'success' : 'danger'} className="mt-1">
-                                {u.is_mr_certified ? 'MR Certified ✓' : 'Not MR Certified'}
-                              </Badge>
                             </div>
                           </div>
                           <div className="flex gap-2 ml-3">
@@ -1440,9 +1437,6 @@ function Admin({ user, effectsProps }) {
                           </button>
                         )}
                         <Badge variant={u.status === 'approved' ? 'success' : u.status === 'pending' ? 'default' : 'danger'}>{u.status}</Badge>
-                        <Badge variant={u.is_mr_certified ? 'success' : 'danger'}>
-                          {u.is_mr_certified ? 'MR ✓' : 'Not certified'}
-                        </Badge>
                         {u.id !== user.id && u.status !== 'suspended' && (
                           <button
                             onClick={() => deleteUser(u.id)}

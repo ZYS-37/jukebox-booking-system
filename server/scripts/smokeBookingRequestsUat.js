@@ -36,17 +36,17 @@ async function run() {
   const admin = await login(process.env.UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID, 'ci_admin')
   const first = await login(process.env.UAT_RESIDENT_1_TELEGRAM_ID, 'ci_resident_one')
   const other = await login(process.env.UAT_RESIDENT_2_TELEGRAM_ID, 'ci_resident_two')
-  const third = await login(process.env.UAT_UNCERTIFIED_TELEGRAM_ID, 'ci_member_three')
+  const third = await login(process.env.UAT_MEMBER_3_TELEGRAM_ID, 'ci_member_three')
   const originalNow = Date.now
   try {
     const thirdRequest = await post('/api/individual-booking-requests', third,
       { slot_date: date, slot_time: '11:00' })
     assert.equal(thirdRequest.status, 201)
     assert.equal((await post(`/api/booking-requests/${thirdRequest.body.requestId}/withdraw`, third)).status, 200)
-    const certified = await pool.query(
-      `SELECT role, is_mr_certified FROM users WHERE telegram_user_id = $1`,
-      [process.env.UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID])
-    assert.deepEqual(certified.rows[0], { role: 'admin', is_mr_certified: true })
+    const adminRequest = await post('/api/individual-booking-requests', admin,
+      { slot_date: date, slot_time: '13:00' })
+    assert.equal(adminRequest.status, 201)
+    assert.equal((await post(`/api/booking-requests/${adminRequest.body.requestId}/withdraw`, admin)).status, 200)
     const firstUser = (await pool.query('SELECT id FROM users WHERE telegram_user_id = $1',
       [process.env.UAT_RESIDENT_1_TELEGRAM_ID])).rows[0].id
     await pool.query("UPDATE users SET status = 'pending' WHERE id = $1", [firstUser])

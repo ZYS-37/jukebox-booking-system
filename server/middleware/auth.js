@@ -54,7 +54,7 @@ function requireAuth(req, res, next) {
   }
 
   db.query(
-    `SELECT id, username, email, role, status, is_mr_certified, band_id, telegram_chat_id
+    `SELECT id, username, email, role, status, band_id, telegram_chat_id
      FROM users
      WHERE id = ?
      LIMIT 1`,
