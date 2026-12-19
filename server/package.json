@@ -17,7 +17,8 @@
     "bot:inspect-uat": "node scripts/inspectUatBot.js",
     "auth:smoke-uat": "node scripts/smokeAuthUat.js",
     "approval:smoke-uat": "node scripts/smokeApprovalUat.js",
-    "bot:register-webhook-uat": "node scripts/registerUatWebhook.js"
+    "bot:register-webhook-uat": "node scripts/registerUatWebhook.js",
+    "bidding:smoke-uat": "node scripts/smokeBiddingUat.js"
   },
   "keywords": [],
   "author": "",

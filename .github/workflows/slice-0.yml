@@ -51,7 +51,7 @@ jobs:
       - name: Install client dependencies
         run: npm --prefix client ci
       - name: Choose a future test week
-        run: echo "UAT_TARGET_WEEK_MONDAY=$(date -u -d 'next monday' +%F)" >> "$GITHUB_ENV"
+        run: echo "UAT_TARGET_WEEK_MONDAY=$(date -u -d 'next monday + 7 days' +%F)" >> "$GITHUB_ENV"
       - name: Install and verify fresh schema
         run: |
           npm --prefix server run db:install-schema
@@ -78,5 +78,10 @@ jobs:
           CI: 'true'
           NODE_ENV: production
         run: npm --prefix server run approval:smoke-uat
+      - name: Verify band bidding and allocation handoff against PostgreSQL
+        env:
+          CI: 'true'
+          NODE_ENV: production
+        run: npm --prefix server run bidding:smoke-uat
       - name: Build frontend
         run: npm --prefix client run build

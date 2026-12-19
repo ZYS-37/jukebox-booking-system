@@ -6,6 +6,7 @@ const authRoutes = require('./auth/routes')
 const approvalRoutes = require('./approval/routes')
 const telegramWebhook = require('./telegramWebhook')
 const { dispatchOutbox } = require('./outboxWorker')
+const biddingRoutes = require('./bidding/routes')
 
 const app = express()
 app.set('trust proxy', 1)
@@ -34,6 +35,7 @@ app.get('/api/ready', async (req, res) => {
 app.use('/api', authRoutes)
 app.use('/api/admin', approvalRoutes)
 app.use('/api/telegram', telegramWebhook)
+app.use('/api', biddingRoutes)
 
 app.get('/api/internal/outbox', async (req, res, next) => {
   if (!process.env.CRON_SECRET || req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {

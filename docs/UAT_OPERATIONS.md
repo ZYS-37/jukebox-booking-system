@@ -114,6 +114,14 @@ Slice 2 deployment evidence: commit `7e3e666` passed the disposable PostgreSQL G
 
 The tester reopened the Mini App and confirmed the approved account screen. The web admin view also includes account suspension and restoration controls; suspension ends existing sessions, restoration requires a fresh Telegram login, and both changes create audit and notification events. The CI approval smoke checks these transitions against disposable PostgreSQL. Do not suspend the only active admin; the API blocks that action.
 
+## Slice 3 band cycle rollout
+
+The current UAT database initially has no bands or booking weeks. An approved admin creates bands in the web app, assigning each to an approved Telegram account. A leader can then submit three distinct ranked slots for an explicitly opened future Monday-to-Sunday week. Bidding closes at Thursday 12:00 Singapore time before the target Monday; an absent window or a past cutoff is closed. The server derives points from rank and band type, ignoring any client point value.
+
+The admin closes bidding, saves an allocation preview, reviews its seeded tie draw and loss reasons, and may override a slot to another bidding band with a written reason. Finalization is a single database transaction: it confirms band bookings, records booking events, marks Week 0 individual requests open, opens Week 1 band bidding, and writes notification outbox events. Each band has at most two confirmed allocation slots. Leaders do not confirm allocations again. Calendar synchronization remains `not_synced` until Slice 6; Slice 4 will add the individual request path for the open Week 0 phase.
+
+The disposable PostgreSQL CI smoke will exercise both leaders' bids, rejection of a nonleader bid, bid cutoff after closure, preview, override, finalization, two-slot cap, and the next-week handoff. For the live test, choose a Monday whose preceding Thursday noon has not passed. Use approved test accounts as leaders and avoid finalizing a real room schedule without checking the preview.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

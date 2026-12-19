@@ -100,7 +100,7 @@ Minimum constraints:
 - Model `booking_weeks` and `bidding_windows` explicitly. A missing bidding window is closed. An admin opens the first UAT target week; subsequent windows open through finalization.
 - Retain the useful bid validation and band-type scoring from `bidRoutes.js`, but move week calculations and business rules to a `BiddingService`. All dates and cutoffs use `Asia/Singapore`.
 - Extract the allocation algorithm from `adminRoutes.js` into `AllocationService`; save a run, bid snapshot, tie result/seed, suggestions, loss reasons, and override reasons. Re-running a preview must not silently change a finalized week.
-- Implement one finalization transaction for target Week 0: check admin and week state, create `confirmed` band bookings, record booking events, mark Week 0 individual requests open, open Week 1 band bidding, and write outbox events. If any step fails, none of the handoff is visible.
+- Implement one finalization transaction for target Week 0: check admin and week state, create `confirmed` band bookings, record booking events, mark Week 0 individual requests open, open Week 1 band bidding, and write outbox events. If any step fails, none of the handoff is visible. Calendar rows remain `not_synced` until the Slice 6 Calendar worker is connected.
 - Remove the leader confirmation button, deadline fields, expiry scheduler, and related notification paths. Band leaders see confirmed bookings immediately and retain a release action.
 - Refactor `Bidding`, `Admin`, `Leader`, and `Calendar` pages to load server week state rather than deriving permissions from the date or local storage.
 

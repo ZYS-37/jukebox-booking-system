@@ -292,7 +292,7 @@ The backend derives bid values from rank and band type. Clients do not submit au
 - Equal-score, equal-rank ties are resolved randomly using a recorded random seed or recorded draw result.
 - The algorithm records why each losing bid lost.
 - Allocation output is a suggestion until an admin finalizes it.
-- An admin may override a suggested winner, but must provide an override reason.
+- An admin may override a suggested winner with another band that bid for that slot, or leave the slot unallocated, but must provide an override reason.
 
 ### 9.2 Admin allocation flow
 
@@ -302,7 +302,7 @@ The backend derives bid values from rank and band type. Clients do not submit au
 4. The allocation service calculates suggested winners and loss explanations.
 5. The service saves an immutable allocation-run record and its results.
 6. The admin reviews the grid, ties, two-slot caps, and loss explanations.
-7. The admin may replace a suggested winner with another eligible band and records a reason.
+7. The admin may replace a suggested winner with another eligible bidder, or leave the slot unallocated, and records a reason.
 8. The admin finalizes the week.
 9. Finalization creates one `confirmed` band booking for each accepted slot.
 10. In the same transaction, Week 0 individual requests open and Week 1 band bidding opens.
@@ -666,12 +666,16 @@ POST /api/admin/users/:id/certification
 ### 18.4 Bidding and allocation
 
 ```text
-GET  /api/bidding-windows/:week
 POST /api/admin/bidding-windows/:week/open
 POST /api/admin/bidding-windows/:week/close
+GET  /api/bands/mine
+GET  /api/admin/bands
+POST /api/admin/bands
+GET  /api/bands/:bandId/bids/:week
 PUT  /api/bands/:bandId/bids/:week
 POST /api/admin/allocation-runs
 GET  /api/admin/allocation-runs/:id
+PUT  /api/admin/allocation-runs/:id/results/:resultId
 POST /api/admin/allocation-runs/:id/finalize
 POST /api/admin/allocation-runs/:id/reset
 GET  /api/booking-weeks

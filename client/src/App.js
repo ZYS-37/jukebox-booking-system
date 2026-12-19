@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import AdminApprovals from './AdminApprovals'
 import AdminAccounts from './AdminAccounts'
+import AdminBandCycle from './AdminBandCycle'
+import BandBidding from './BandBidding'
+import WeekCalendar from './WeekCalendar'
 
-const shell = { maxWidth: 540, margin: '8vh auto', padding: 24, fontFamily: 'system-ui, sans-serif', lineHeight: 1.5 }
+const shell = { maxWidth: 900, margin: '4vh auto', padding: 24, fontFamily: 'system-ui, sans-serif', lineHeight: 1.5 }
 const button = { padding: '10px 16px', borderRadius: 8, border: 0, background: '#2979d1', color: '#fff', cursor: 'pointer' }
 
 function Onboarding() {
@@ -52,8 +55,9 @@ function Content() {
     </>}
     {!loading && user?.status === 'approved' && <>
       <p>Signed in as {user.display_name} ({user.role}).</p>
-      <p>Booking screens will be enabled in the next UAT slices.</p>
-      {user.role === 'admin' && <><AdminApprovals /><AdminAccounts /></>}
+      <WeekCalendar />
+      <BandBidding />
+      {user.role === 'admin' && <><AdminBandCycle /><AdminApprovals /><AdminAccounts /></>}
     </>}
     {!loading && user && <p><button onClick={logout} style={{ ...button, background: '#4d5966' }}>Log out</button></p>}
   </main>

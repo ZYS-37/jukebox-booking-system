@@ -20,4 +20,15 @@ async function requireAdmin(req, res, next) {
   } catch (error) { next(error) }
 }
 
-module.exports = { sameOrigin, requireAdmin }
+async function requireApproved(req, res, next) {
+  try {
+    const session = await readSession(req)
+    if (!session?.user || session.user.status !== 'approved') {
+      return res.status(403).json({ error: 'Approved account required.' })
+    }
+    req.actor = session.user
+    next()
+  } catch (error) { next(error) }
+}
+
+module.exports = { sameOrigin, requireAdmin, requireApproved }
