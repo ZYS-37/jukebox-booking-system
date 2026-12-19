@@ -6,6 +6,7 @@ const {
   listBands, submitBids, listBids, listBookings
 } = require('./service')
 const { createPreview, getRun, overrideResult, finalizeRun } = require('./allocation')
+const { releaseBandBooking } = require('./bookingRelease')
 
 const router = express.Router()
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next)
@@ -17,6 +18,14 @@ router.get('/booking-weeks', requireApproved, asyncRoute(async (req, res) => {
 
 router.get('/bookings', requireApproved, asyncRoute(async (req, res) => {
   res.json({ bookings: await listBookings(req.query.week) })
+}))
+
+router.post('/bookings/:id/release', sameOrigin, requireApproved, asyncRoute(async (req, res) => {
+  const result = await releaseBandBooking({
+    bookingId: req.params.id, actorId: req.actor.id, reason: req.body?.reason
+  })
+  await dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
+  res.json(result)
 }))
 
 router.get('/bands/mine', requireApproved, asyncRoute(async (req, res) => {

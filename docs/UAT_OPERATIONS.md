@@ -122,6 +122,10 @@ The admin closes bidding, saves an allocation preview, reviews its seeded tie dr
 
 The disposable PostgreSQL CI smoke exercises both leaders' bids, rejection of a nonleader bid, bid cutoff after closure, preview, override, finalization, one-slot band cap, and the next-week handoff. For the live test, choose a Monday whose preceding Thursday noon has not passed. Use approved test accounts as leaders and avoid finalizing a real room schedule without checking the preview.
 
+The live UAT cycle for Monday 2026-12-28 used `UAT Admin Band` and `UAT Test Band 2`. Both submitted three identical ranked slots. The first preview was superseded after the one-slot rule correction. Run #2 was finalized: `UAT Admin Band` received Monday 09:00, `UAT Test Band 2` received Monday 11:00, and Monday 13:00 remained unallocated. Read-only Neon checks confirmed two `confirmed` bookings, Week 0 in `individual_open`, Week 1 (2027-01-04) in `band_bidding` with an open window, and delivered booking and week-handoff Telegram events. The bookings remain `not_synced` with Google Calendar pending Slice 6.
+
+A leader can release their own future confirmed band slot from the calendar. The API locks the booking, records the actor and reason, frees the slot, and queues Telegram confirmation plus a slot-availability event. Slot availability notifications and individual request controls are added in Slice 4. Do not release either live UAT booking merely to test the button; CI verifies the release and idempotency paths against disposable PostgreSQL.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

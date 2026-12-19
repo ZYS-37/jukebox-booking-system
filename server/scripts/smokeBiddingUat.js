@@ -129,7 +129,27 @@ async function run() {
     assert.equal((await put(`/api/bands/${band1}/bids/${next}`, leader1, { choices: nextChoices })).status, 200)
     const outbox = await pool.query(`SELECT COUNT(*)::int AS total FROM outbox_events WHERE event_type = 'week.handoff'`)
     assert.equal(outbox.rows[0].total, 1)
-    console.log('Band bidding, seeded preview, override, and atomic week handoff passed.')
+    const owned = await pool.query(
+      `SELECT id, band_id FROM bookings WHERE allocation_run_id = $1 AND status = 'confirmed'
+       ORDER BY id LIMIT 1`, [runId]
+    )
+    const releasedBooking = owned.rows[0]
+    const ownerCookie = releasedBooking.band_id === band1 ? leader1 : leader2
+    const otherCookie = releasedBooking.band_id === band1 ? leader2 : leader1
+    assert.equal((await post(`/api/bookings/${releasedBooking.id}/release`, otherCookie)).status, 403)
+    const released = await post(`/api/bookings/${releasedBooking.id}/release`, ownerCookie)
+    assert.equal(released.status, 200)
+    assert.equal(released.body.status, 'released')
+    const repeated = await post(`/api/bookings/${releasedBooking.id}/release`, ownerCookie)
+    assert.equal(repeated.body.alreadyReleased, true)
+    const history = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM booking_events
+       WHERE booking_id = $1 AND event_type = 'released'`, [releasedBooking.id]
+    )
+    assert.equal(history.rows[0].total, 1)
+    const available = await request(app).get(`/api/bookings?week=${week}`).set('Cookie', leader1)
+    assert.equal(available.body.bookings.length, finalized.body.confirmedBookings - 1)
+    console.log('Band bidding, seeded preview, atomic week handoff, and leader release passed.')
   } finally { await pool.end() }
 }
 

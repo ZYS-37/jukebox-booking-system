@@ -8,12 +8,14 @@ export default function WeekCalendar() {
   const [weeks, setWeeks] = useState([])
   const [week, setWeek] = useState('')
   const [bookings, setBookings] = useState([])
+  const [ownBands, setOwnBands] = useState([])
   const [error, setError] = useState('')
 
   const refreshWeeks = async () => {
     try {
-      const data = await apiFetch('/booking-weeks')
+      const [data, bands] = await Promise.all([apiFetch('/booking-weeks'), apiFetch('/bands/mine')])
       setWeeks(data.weeks)
+      setOwnBands(bands.bands)
       if (!week) setWeek(data.weeks.find(item => item.phase === 'individual_open')?.week || data.weeks[0]?.week || '')
       setError('')
     } catch (problem) { setError(problem.message) }
@@ -30,6 +32,15 @@ export default function WeekCalendar() {
   const selectedWeek = weeks.find(item => item.week === week)
   const dates = week ? Array.from({ length: 7 }, (_, index) => addDays(week, index)) : []
   const bySlot = new Map(bookings.map(item => [`${item.slot_date}:${item.slot_time}`, item]))
+  const ownBandIds = new Set(ownBands.map(band => band.id))
+  const release = async booking => {
+    if (!window.confirm(`Release ${booking.band_name}'s slot on ${booking.slot_date} at ${booking.slot_time}?`)) return
+    try {
+      await apiFetch(`/bookings/${booking.id}/release`, { method: 'POST', body: JSON.stringify({}) })
+      setBookings(previous => previous.filter(item => item.id !== booking.id))
+      setError('')
+    } catch (problem) { setError(problem.message) }
+  }
   return <section aria-labelledby="calendar-title" style={{ marginTop: 32 }}>
     <h2 id="calendar-title">Practice room calendar</h2>
     <button onClick={refreshWeeks}>Refresh weeks</button>{' '}
@@ -45,7 +56,10 @@ export default function WeekCalendar() {
         {dates.map(date => {
           const booking = bySlot.get(`${date}:${time}`)
           return <td key={date} style={{ border: '1px solid #cbd3dc', padding: 6, background: booking ? '#d7e9fb' : '#fff' }}>
-            {booking ? booking.band_name || 'Booked' : 'Unbooked'}
+            {booking ? <>
+              {booking.band_name || 'Booked'}
+              {ownBandIds.has(booking.band_id) && <div><button onClick={() => release(booking)}>Release slot</button></div>}
+            </> : 'Unbooked'}
           </td>
         })}
       </tr>)}</tbody>

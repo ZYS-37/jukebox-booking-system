@@ -123,14 +123,33 @@ async function fanOutWeekHandoff(event) {
   })
 }
 
+async function fanOutBandRelease(event) {
+  const result = await pool.query(
+    `SELECT b.name, u.telegram_private_chat_id,
+            bk.slot_date::text AS slot_date, left(bk.slot_time::text, 5) AS slot_time
+     FROM bookings bk JOIN bands b ON b.id = bk.band_id
+     JOIN users u ON u.id = b.leader_user_id
+     WHERE bk.id = $1 AND bk.status = 'released'`, [event.payload.bookingId]
+  )
+  const booking = result.rows[0]
+  if (!booking?.telegram_private_chat_id) return
+  await withTransaction(client => appendOutboxEvent(client, {
+    type: 'telegram.band_booking_released', aggregateId: event.payload.bookingId,
+    deduplicationKey: `band-release-message:${event.payload.bookingId}`,
+    payload: { chatId: String(booking.telegram_private_chat_id), bandName: booking.name,
+      slotDate: booking.slot_date, slotTime: booking.slot_time }
+  }))
+}
+
 async function deliver(event) {
   const p = event.payload
-  if (['week.bidding_opened', 'week.bidding_closed', 'band.bids_saved'].includes(event.event_type)) return
+  if (['week.bidding_opened', 'week.bidding_closed', 'band.bids_saved', 'slot.availability_changed'].includes(event.event_type)) return
   if (event.event_type === 'user.approval_requested') return fanOutRequest(event)
   if (event.event_type === 'user.approval_decided') return fanOutDecision(event)
   if (event.event_type === 'user.account_status_changed') return fanOutAccountStatus(event)
   if (event.event_type === 'booking.confirmed') return fanOutBandBooking(event)
   if (event.event_type === 'week.handoff') return fanOutWeekHandoff(event)
+  if (event.event_type === 'booking.released') return fanOutBandRelease(event)
   if (event.event_type === 'telegram.approval_prompt') {
     const result = await pool.query(
       `SELECT r.status, u.telegram_user_id, u.telegram_username, u.display_name
@@ -190,6 +209,13 @@ async function deliver(event) {
     await telegramCall('sendMessage', {
       chat_id: p.chatId,
       text: `Band allocation for the week of ${p.week} is finalized. Band bidding for the week of ${p.nextWeek} is open. Check the app for confirmed slots.`
+    })
+    return
+  }
+  if (event.event_type === 'telegram.band_booking_released') {
+    await telegramCall('sendMessage', {
+      chat_id: p.chatId,
+      text: `${p.bandName} released the practice slot on ${p.slotDate} at ${p.slotTime} (Singapore time). The slot is no longer held by the band.`
     })
     return
   }
