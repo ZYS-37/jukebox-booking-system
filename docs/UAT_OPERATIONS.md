@@ -146,6 +146,8 @@ Before deploying the Slice 6 API, run the additive `npm --prefix server run db:i
 
 For Google Calendar, use a dedicated UAT calendar. Share it with the service account email using **Make changes to events** access. Configure `ENABLE_GOOGLE_CALENDAR=true`, `GOOGLE_CALENDAR_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, and `GOOGLE_PRIVATE_KEY` only in the API hosting secrets. The worker leaves `calendar.*` outbox events pending while these values are absent. After connecting the calendar, run `npm --prefix server run calendar:queue-backfill` against UAT and trigger the protected outbox worker. Confirm that booking events have correct Singapore times, released/cancelled bookings have no event, and admin event blocks appear with their labels. The admin **Integration delivery** view shows outstanding work and can retry failed/dead events without changing booking decisions. Never paste the private key into chat or documentation.
 
+Slice 6 deployment checkpoint: commit `8f04d00` passed disposable PostgreSQL [CI run 50506080581](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50506080581). The additive slot-block migration completed on live UAT and `db:check-schema` found 19 tables. The API and frontend readiness endpoints returned 200, and the frontend served the new build. Reconciliation queued four existing bookings; a read-only UAT query found four `calendar.*` events pending because the Calendar credentials are not configured yet. The user chose their Google account to own the dedicated UAT Calendar.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.
