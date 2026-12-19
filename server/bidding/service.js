@@ -57,6 +57,7 @@ async function openWindow(week, actorId) {
     await client.query(
       `UPDATE allocation_runs SET status = 'superseded'
        WHERE target_week_monday = $1 AND status = 'draft'`, [week]
+    )
     await client.query(
       `INSERT INTO booking_weeks (target_week_monday, mode, phase)
        VALUES ($1, 'normal', 'band_bidding')
