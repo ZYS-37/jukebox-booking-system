@@ -63,6 +63,11 @@ async function run() {
     assert.equal((await post(`/api/admin/bidding-windows/${week}/close`, admin)).status, 200)
     assert.equal((await put(`/api/bands/${band1}/bids/${week}`, leader1, { choices: slots1 })).status, 409)
 
+    const firstPreview = await post('/api/admin/allocation-runs', admin, { week })
+    assert.equal(firstPreview.status, 201)
+    assert.equal((await post(`/api/admin/bidding-windows/${week}/open`, admin)).status, 200)
+    assert.equal((await post(`/api/admin/allocation-runs/${firstPreview.body.runId}/finalize`, admin)).status, 409)
+    assert.equal((await post(`/api/admin/bidding-windows/${week}/close`, admin)).status, 200)
     const preview = await post('/api/admin/allocation-runs', admin, { week })
     assert.equal(preview.status, 201)
     const runId = preview.body.runId

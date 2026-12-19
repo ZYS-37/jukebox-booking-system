@@ -55,6 +55,9 @@ async function openWindow(week, actorId) {
     )
     if (finalized.rows[0]) throw new BiddingError('This week has already been finalized.', 409)
     await client.query(
+      `UPDATE allocation_runs SET status = 'superseded'
+       WHERE target_week_monday = $1 AND status = 'draft'`, [week]
+    await client.query(
       `INSERT INTO booking_weeks (target_week_monday, mode, phase)
        VALUES ($1, 'normal', 'band_bidding')
        ON CONFLICT (target_week_monday) DO UPDATE
