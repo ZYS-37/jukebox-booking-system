@@ -1,15 +1,17 @@
 const { pool, withTransaction } = require('./db')
 const { appendOutboxEvent } = require('./outbox')
 const { telegramCall, escapeHtml, makeApprovalButtons, makeBookingRequestButtons } = require('./telegramApi')
+const calendarSync = require('./calendar/sync')
 
 async function claimEvent() {
   return withTransaction(async client => {
     const result = await client.query(
       `SELECT * FROM outbox_events
        WHERE status IN ('pending', 'failed', 'processing') AND next_attempt_at <= NOW()
+         AND (event_type NOT LIKE 'calendar.%' OR $1::boolean)
          AND attempts < 8
        ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`
-    )
+    , [calendarSync.configured()])
     const event = result.rows[0]
     if (!event) return null
     await client.query(
@@ -179,8 +181,11 @@ async function fanOutBandRelease(event) {
 
 async function deliver(event) {
   const p = event.payload
+  if (event.event_type === 'calendar.booking_sync') return calendarSync.syncBooking(p.bookingId)
+  if (event.event_type === 'calendar.block_sync') return calendarSync.syncBlock(p.blockId)
   if (['week.bidding_opened', 'week.bidding_closed', 'week.holiday_released',
-    'week.holiday_closed', 'band.bids_saved', 'slot.availability_changed'].includes(event.event_type)) return
+    'week.holiday_closed', 'band.bids_saved', 'slot.availability_changed',
+    'slot.blocked', 'slot.unblocked'].includes(event.event_type)) return
   if (event.event_type === 'user.approval_requested') return fanOutRequest(event)
   if (event.event_type === 'user.approval_decided') return fanOutDecision(event)
   if (event.event_type === 'user.account_status_changed') return fanOutAccountStatus(event)
@@ -212,6 +217,13 @@ async function deliver(event) {
   if (event.event_type === 'telegram.booking_request_status') {
     await telegramCall('sendMessage', { chat_id: p.chatId,
       text: `Your request for ${p.slotDate} at ${p.slotTime} is ${p.status}.` })
+    return
+  }
+  if (event.event_type === 'telegram.booking_reminder') {
+    const state = await pool.query('SELECT status FROM bookings WHERE id = $1', [p.bookingId])
+    if (state.rows[0]?.status !== 'confirmed') return
+    await telegramCall('sendMessage', { chat_id: p.chatId,
+      text: `Reminder: ${p.bandName || 'your booking'} has a practice room slot on ${p.slotDate} at ${p.slotTime} (Singapore time).` })
     return
   }
   if (event.event_type === 'telegram.individual_booking_cancelled') {

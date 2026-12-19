@@ -22,6 +22,7 @@
 .booking-slot-band { background: #f7dcea; border-color: #da9fbc; }
 .booking-slot-mine { background: #cce7f8; border-color: #438ab5; }
 .booking-slot-pending { background: #fff1c7; border-color: #d1ad43; }
+.booking-slot-blocked { background: #4b5363; border-color: #303849; color: #fff; }
 .booking-slot-booked, .booking-slot-closed { background: #e6e9ee; color: #56647a; }
 .booking-slot[aria-pressed=true] { outline: 3px solid #09122c; outline-offset: 0; }
 .booking-slot:focus-visible { outline: 3px solid #2979d1; }
@@ -30,6 +31,8 @@
 .booking-request-list { padding-left: 1.2rem; }
 .booking-request-list li { margin: .5rem 0; }
 .booking-request-list button { margin-left: .5rem; }
+.booking-block-times { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .7rem 0; }
+.booking-block-times label { white-space: nowrap; }
 @media (max-width: 600px) {
   .booking-calendar-heading { align-items: stretch; }
   .booking-calendar-heading p { font-size: .88rem; }

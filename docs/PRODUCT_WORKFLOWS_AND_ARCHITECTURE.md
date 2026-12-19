@@ -92,6 +92,7 @@ An administrator may:
 - Approve or reject individual booking requests.
 - Cancel bookings and reset an allocation week.
 - Release a chosen set of weeks for holiday booking.
+- Block selected future practice slots for an event with a visible label when no confirmed booking occupies them, and remove blocks when the event no longer needs the room.
 - Perform approvals from Telegram or the web application.
 - Review audit history and integration failures.
 
@@ -691,9 +692,13 @@ POST /api/admin/booking-requests/:id/reject
 POST /api/booking-requests/:id/withdraw
 POST /api/bookings/:id/release
 POST /api/bookings/:id/cancel
+GET  /api/slot-blocks?week=
+POST /api/admin/slot-blocks
+POST /api/admin/slot-blocks/:id/remove
 ```
 
 The server derives the acting user from the authenticated session. Request bodies must not contain authoritative `user_id` or `admin_user_id` fields.
+An active event block prevents individual requests, holiday band requests, band bids, and allocation confirmation for its slot. Placing a block resolves pending requests for that slot as unavailable and does not alter confirmed bookings. The schedule shows the label to approved members.
 
 ### 18.6 Telegram webhook
 

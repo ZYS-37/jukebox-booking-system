@@ -1,6 +1,8 @@
 const { pool, withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 const { SLOT_TIMES, mondayOf, isMonday } = require('../bidding/dates')
+const { lockSlot } = require('./slotLock')
+const { bookingSync } = require('../calendar/outbox')
 
 class BookingError extends Error {
   constructor(message, status = 400) { super(message); this.status = status }
@@ -9,8 +11,10 @@ const validId = value => /^[1-9]\d*$/.test(String(value))
 const start = (date, time) => Date.parse(`${date}T${time}:00+08:00`)
 const weekOpen = row => row && ((row.mode === 'normal' && row.phase === 'individual_open') ||
   (row.mode === 'holiday' && row.phase === 'holiday_released'))
-async function lockSlot(client, date, time) {
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${date}:${time}`])
+async function requireUnblocked(client, date, time) {
+  const blocked = await client.query(`SELECT id FROM slot_blocks
+    WHERE slot_date = $1 AND slot_time = $2 AND removed_at IS NULL`, [date, time])
+  if (blocked.rows[0]) throw new BookingError('This slot is blocked for an event.', 409)
 }
 async function openWeek(client, date, { decision = false } = {}) {
   const state = await client.query(
@@ -47,6 +51,7 @@ async function submitIndividual({ actorId, slotDate, slotTime }) {
     await lockSlot(client, slotDate, slotTime)
     await actor(client, actorId)
     await openWeek(client, slotDate)
+    await requireUnblocked(client, slotDate, slotTime)
     if (start(slotDate, slotTime) - Date.now() < 72 * 3600000) throw new BookingError('Submit at least 72 hours before the slot.', 409)
     const occupied = await client.query("SELECT id FROM bookings WHERE slot_date = $1 AND slot_time = $2 AND status = 'confirmed'", [slotDate, slotTime])
     if (occupied.rows[0]) throw new BookingError('This slot is already booked.', 409)
@@ -70,6 +75,7 @@ async function submitHolidayBand({ actorId, bandId, slotDate, slotTime }) {
     if (week.mode !== 'holiday' || week.phase !== 'holiday_released') {
       throw new BookingError('Band holiday requests are closed for this week.', 409)
     }
+    await requireUnblocked(client, slotDate, slotTime)
     if (start(slotDate, slotTime) <= Date.now()) throw new BookingError('This slot has started.', 409)
     const band = await client.query(`SELECT b.id FROM bands b
       WHERE b.id = $1 AND b.leader_user_id = $2 AND b.is_active = TRUE FOR UPDATE`,
@@ -156,6 +162,7 @@ async function decide({ requestId, actorId, action, reason, botTokenHash = null 
     }
     if (start(date, time) <= Date.now()) throw new BookingError('This slot has started.', 409)
     const week = await openWeek(client, date, { decision: true })
+    await requireUnblocked(client, date, time)
     if (action === 'reject') {
       await client.query("UPDATE booking_requests SET status = 'rejected', decided_by = $2, decision_reason = $3, decided_at = NOW() WHERE id = $1",
         [requestId, actorId, cleanReason || 'Rejected by admin'])
@@ -187,6 +194,7 @@ async function decide({ requestId, actorId, action, reason, botTokenHash = null 
     await appendOutboxEvent(client, { type: 'booking.confirmed', aggregateId: bookingId,
       deduplicationKey: `booking-confirmed:${bookingId}`,
       payload: { bookingId: String(bookingId), slotDate: date, slotTime: time } })
+    await bookingSync(client, bookingId, 'confirmed')
     await event(client, requestId, 'approved', date, time)
     for (const loser of losers.rows) await event(client, loser.id, 'unavailable', date, time)
     return { requestId: String(requestId), status: 'approved', bookingId: String(bookingId), unavailable: losers.rows.length }
@@ -246,6 +254,7 @@ async function changeBooking({ bookingId, actorId, action, reason }) {
     await appendOutboxEvent(client, { type: action === 'release' ? 'booking.released' : 'booking.cancelled',
       aggregateId: bookingId, deduplicationKey: `booking-${status}:${bookingId}`,
       payload: { bookingId: String(bookingId), actorUserId: actorId, slotDate: date, slotTime: time, status } })
+    await bookingSync(client, bookingId, status)
     await appendOutboxEvent(client, { type: 'slot.availability_changed', aggregateId: `${date}:${time}`,
       deduplicationKey: `slot-freed:${bookingId}`,
       payload: { bookingId: String(bookingId), slotDate: date, slotTime: time } })

@@ -97,5 +97,10 @@ jobs:
           CI: 'true'
           NODE_ENV: production
         run: npm --prefix server run holiday:smoke-uat
+      - name: Verify admin event blocks against PostgreSQL
+        env:
+          CI: 'true'
+          NODE_ENV: production
+        run: npm --prefix server run blocks:smoke-uat
       - name: Build frontend
         run: npm --prefix client run build

@@ -4,7 +4,7 @@ const requiredTables = [
   'schema_migrations', 'users', 'sessions', 'approval_requests', 'approval_events',
   'bands', 'band_members', 'booking_weeks', 'bidding_windows', 'bids',
   'allocation_runs', 'allocation_results', 'booking_requests', 'bookings',
-  'booking_events', 'bot_action_tokens', 'outbox_events', 'system_settings'
+  'booking_events', 'bot_action_tokens', 'outbox_events', 'system_settings', 'slot_blocks'
 ]
 
 async function checkSchema(client = pool) {
@@ -40,7 +40,8 @@ async function checkSchema(client = pool) {
     `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()`
   )
   const indexSet = new Set(indexes.rows.map(row => row.indexname))
-  for (const name of ['bookings_one_confirmed_per_slot', 'booking_weeks_monday_unique']) {
+  for (const name of ['bookings_one_confirmed_per_slot', 'booking_weeks_monday_unique',
+    'slot_blocks_one_active_per_slot']) {
     if (!indexSet.has(name)) throw new Error(`Missing required index: ${name}`)
   }
   return { version: 1, tableCount: requiredTables.length }

@@ -22,7 +22,10 @@
     "booking:smoke-uat": "node scripts/smokeBookingRequestsUat.js",
     "db:remove-certification": "node scripts/removeCertificationUat.js",
     "db:smoke-remove-certification": "node scripts/smokeRemoveCertificationUat.js",
-    "holiday:smoke-uat": "node scripts/smokeHolidayUat.js"
+    "holiday:smoke-uat": "node scripts/smokeHolidayUat.js",
+    "db:install-slot-blocks": "node scripts/installSlotBlocksUat.js",
+    "blocks:smoke-uat": "node scripts/smokeSlotBlocksUat.js",
+    "calendar:queue-backfill": "node scripts/queueCalendarBackfill.js"
   },
   "keywords": [],
   "author": "",

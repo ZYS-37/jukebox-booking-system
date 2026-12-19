@@ -9,7 +9,10 @@ const { dispatchOutbox } = require('./outboxWorker')
 const biddingRoutes = require('./bidding/routes')
 const bookingRoutes = require('./booking/routes')
 const holidayRoutes = require('./holiday/routes')
+const blockRoutes = require('./booking/blockRoutes')
+const integrationRoutes = require('./integrations/routes')
 const { expirePending } = require('./booking/service')
+const { queueReminders } = require('./booking/reminders')
 
 const app = express()
 app.set('trust proxy', 1)
@@ -41,6 +44,8 @@ app.use('/api/telegram', telegramWebhook)
 app.use('/api', biddingRoutes)
 app.use('/api', bookingRoutes)
 app.use('/api', holidayRoutes)
+app.use('/api', blockRoutes)
+app.use('/api', integrationRoutes)
 
 app.get('/api/internal/outbox', async (req, res, next) => {
   if (!process.env.CRON_SECRET || req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -48,7 +53,8 @@ app.get('/api/internal/outbox', async (req, res, next) => {
   }
   try {
     const expired = await expirePending(40)
-    res.json({ expired, processed: await dispatchOutbox({ limit: 20 }) })
+    const reminders = await queueReminders(40)
+    res.json({ expired, reminders, processed: await dispatchOutbox({ limit: 20 }) })
   } catch (error) { next(error) }
 })
 

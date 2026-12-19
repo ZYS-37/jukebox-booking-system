@@ -1,6 +1,6 @@
 # Rough UAT implementation plan
 
-**Status:** Slices 0–4 verified; Slice 5 implemented and deployed, guided live holiday-week test pending
+**Status:** Slices 0–4 verified; Slice 5 deployed with guided live test pending; Slice 6 implementation in progress
 **Updated:** 19 December 2026
 **Authority:** [Product Workflows and Architecture](PRODUCT_WORKFLOWS_AND_ARCHITECTURE.md) defines behavior. This plan defines an order of work and a testable UAT slice; it does not change the product rules.
 
@@ -149,6 +149,8 @@ Minimum constraints:
 - Reuse cancellation, leader release, Calendar sync, and notifications from slice 4.
 
 ## 10. Slice 6: integration and deployed UAT pass
+
+Implementation checkpoint (19 December 2026): the UAT branch has queued Calendar sync for confirmed bookings, cancellations, releases, and admin event blocks; deterministic event IDs protect retries. A dedicated service account and UAT calendar are still needed for live delivery. The admin integration view lists outstanding and failed outbox events with retry. A guarded reconciliation script queues existing bookings. The user requested admin blocks for selected two-hour event slots with a visible label and confirmed-booking conflict protection. The live database needs the additive `db:install-slot-blocks` migration before deploying this code. Disposable PostgreSQL CI and the deployed cross-client script remain to be completed.
 
 - Extend the outbox dispatcher to Calendar creation/deletion, request decisions, allocation notifications, and release events. For rough UAT, bounded retries are sufficient; show pending/failed events to admins or in an operator query.
 - Update `calendarService.js` to create events only for confirmed bookings and delete them on release/cancellation. Key retries by booking ID so duplicate events are not created. Use a dedicated UAT calendar and verify event times in Singapore time.

@@ -2,6 +2,7 @@ const crypto = require('crypto')
 const { pool, withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 const { SLOT_TIMES, addDays, mondayOf, isMonday, deadlineFor, weekStartFor } = require('./dates')
+const { lockSlot } = require('../booking/slotLock')
 
 class BiddingError extends Error {
   constructor(message, status = 400) { super(message); this.status = status }
@@ -193,6 +194,10 @@ async function submitBids({ week, bandId, actorId, choices }) {
     if (run.rows[0]) throw new BiddingError('This week is already finalized.', 409)
     await client.query('DELETE FROM bids WHERE band_id = $1 AND target_week_monday = $2', [bandId, week])
     for (const slot of slots) {
+      await lockSlot(client, slot.date, slot.time)
+      const blocked = await client.query(`SELECT id FROM slot_blocks WHERE slot_date = $1
+        AND slot_time = $2 AND removed_at IS NULL`, [slot.date, slot.time])
+      if (blocked.rows[0]) throw new BiddingError(`${slot.date} ${slot.time} is blocked for an event.`, 409)
       await client.query(
         `INSERT INTO bids (band_id, target_week_monday, slot_date, slot_time, preference_rank, bid_value)
          VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -251,7 +256,11 @@ async function listBookings(week) {
        AND (r.slot_date + r.slot_time) AT TIME ZONE 'Asia/Singapore' > NOW()
      ORDER BY r.slot_date, r.slot_time, r.created_at, r.id`, [week]
   )
-  return { bookings: confirmed.rows, pending_requests: pending.rows }
+  const blocks = await pool.query(`SELECT id, slot_date::text AS slot_date,
+    left(slot_time::text, 5) AS slot_time, label FROM slot_blocks
+    WHERE slot_date BETWEEN $1::date AND $1::date + 6 AND removed_at IS NULL
+    ORDER BY slot_date, slot_time`, [week])
+  return { bookings: confirmed.rows, pending_requests: pending.rows, blocks: blocks.rows }
 }
 
 module.exports = {

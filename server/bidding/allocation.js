@@ -3,6 +3,8 @@ const { pool, withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 const { addDays, deadlineFor, isMonday, weekStartFor } = require('./dates')
 const { BiddingError, requireAdmin, bidValue } = require('./service')
+const { lockSlot } = require('../booking/slotLock')
+const { bookingSync } = require('../calendar/outbox')
 const MAX_BAND_SLOTS = 1
 
 function slotKey(bid) { return `${bid.slot_date}:${bid.slot_time}` }
@@ -105,8 +107,12 @@ async function createPreview(week, actorId) {
        FROM bookings WHERE slot_date BETWEEN $1::date AND ($1::date + 6)
          AND status = 'confirmed'`, [week]
     )
+    const blocked = await client.query(`SELECT slot_date::text AS slot_date,
+      left(slot_time::text, 5) AS slot_time FROM slot_blocks
+      WHERE slot_date BETWEEN $1::date AND $1::date + 6 AND removed_at IS NULL`, [week])
     const seed = crypto.randomBytes(16).toString('hex')
-    const results = calculateAllocation(snapshot, seed, occupied.rows.map(slotKey))
+    const results = calculateAllocation(snapshot, seed,
+      [...occupied.rows, ...blocked.rows].map(slotKey))
     await client.query(
       `UPDATE allocation_runs SET status = 'superseded'
        WHERE target_week_monday = $1 AND status = 'draft'`, [week]
@@ -245,6 +251,10 @@ async function finalizeRun(runId, actorId) {
     let bookings = 0
     for (const result of results.rows) {
       if (result.final_band_id === null) continue
+      await lockSlot(client, result.slot_date, result.slot_time)
+      const blocked = await client.query(`SELECT id FROM slot_blocks WHERE slot_date = $1
+        AND slot_time = $2 AND removed_at IS NULL`, [result.slot_date, result.slot_time])
+      if (blocked.rows[0]) throw new BiddingError('An allocated slot is blocked for an event. Refresh the preview.', 409)
       const booking = await client.query(
         `INSERT INTO bookings (booking_type, band_id, slot_date, slot_time, status, allocation_run_id)
          VALUES ('band', $1, $2, $3, 'confirmed', $4) RETURNING id`,
@@ -260,6 +270,7 @@ async function finalizeRun(runId, actorId) {
         payload: { bookingId: String(booking.rows[0].id), bandId: result.final_band_id,
           slotDate: result.slot_date, slotTime: result.slot_time }
       })
+      await bookingSync(client, booking.rows[0].id, 'confirmed')
       bookings++
     }
     await client.query(
