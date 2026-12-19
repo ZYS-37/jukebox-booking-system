@@ -1,0 +1,95 @@
+# UAT operations
+
+**Status:** Neon UAT schema v1 installed and verified. Telegram bot, test identities, and public deployment remain pending.
+
+## Resource inventory
+
+| Resource | Value | Status |
+| --- | --- | --- |
+| Frontend URL | To be assigned | Pending |
+| API URL | To be assigned | Pending |
+| Telegram UAT bot username | `@RVRCMRBookingUATBot` | Created; token stored only in ignored local env |
+| First UAT admin Telegram ID | `355977029` | Approved and private chat verified |
+| Main Mini App URL | Same as frontend URL | Pending |
+| Telegram Login allowed origin and callback | To be assigned in BotFather | Pending |
+| PostgreSQL project | Neon `neondb`; direct endpoint configured locally | Schema v1 ready |
+| Google Calendar | New isolated UAT calendar | Pending for Slice 6 |
+
+Store credentials in each provider's secret store or a local ignored `.env` file. Never record them here. The UAT bot must not point to a production API or database.
+
+## Local setup after a UAT database exists
+
+1. Create a separate Neon Free project named `jukebox-uat`. Leave Neon Realtime disabled; booking conflicts are enforced by PostgreSQL constraints and application transactions. In Neon **Connect**, turn connection pooling off and copy the **direct** connection URL for installation. Put it in the ignored `server/.env` as `DATABASE_URL`; this local file already has `APP_ENV=uat` and TLS verification enabled. Use `sslmode=verify-full` in the URL. Keep the URL and password out of this document and chat. [Neon's connection guide](https://neon.com/docs/connect/connection-pooling) recommends direct connections for schema installation; [node-postgres documents SSL URL behavior](https://node-postgres.com/features/ssl).
+2. Install `server/schema.sql` once into the **empty UAT database** from the repository root:
+
+   ```powershell
+   npm --prefix server run db:install-schema
+   ```
+
+   The installer requires `APP_ENV=uat` and `DATABASE_URL`, refuses a nonempty schema, and runs the baseline in one database transaction. It reads `server/.env` automatically. A provider's SQL editor can also run the exact same committed file, but use only one installation method.
+3. Run the schema check:
+
+   ```powershell
+   npm --prefix server run db:check-schema
+   npm --prefix server run db:verify-constraints
+   npm --prefix server run db:verify-outbox
+   ```
+
+4. Once the UAT bot and testers exist, add six distinct numeric Telegram IDs and a future Monday to `server/.env` using the variable names in `server/.env.example`. Then run the bootstrap and seed scripts:
+
+   ```powershell
+   npm --prefix server run db:bootstrap-admin
+   npm --prefix server run db:seed-uat
+   ```
+
+   To identify the first admin without using a third-party ID bot, put the UAT token in ignored `server/.env` as `TELEGRAM_BOT_TOKEN`, send `/start` to the bot from the intended admin account, and run `npm --prefix server run bot:inspect-uat`. Match the returned username to that account before setting `UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID` and `UAT_BOOTSTRAP_ADMIN_PRIVATE_CHAT_ID` from the returned values. The script reads recent private `/start` updates and never prints the bot token.
+
+5. Remove `UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID` and the other one-time seed IDs from the long-running service configuration. Keep `APP_ENV=uat` for later UAT-only maintenance scripts. When deploying the API, use Neon's **pooled** connection URL in the hosting secret store.
+
+The bootstrap is idempotent and only operates when `APP_ENV=uat` and `DATABASE_URL` are set. The seed script requires five distinct test Telegram IDs plus the admin ID, and a valid future Monday in `UAT_TARGET_WEEK_MONDAY`.
+
+## Health and route checks
+
+- `GET /api/ping` verifies the process.
+- `GET /api/ready` verifies database access and schema version 1.
+- Legacy `/api/auth/login`, `/api/individual/book`, and `/api/band/confirm-booking` must return 404 in Slice 0.
+- The frontend placeholder should load in the browser and through the bot's **Open App** button. Login is not implemented until Slice 1.
+
+For local development, the React dev server proxies `/api/*` to `http://localhost:3001`. Before public deployment, set the Vercel `/api/*` rewrite destination to the real UAT API hostname and keep it ahead of the SPA catch-all. Verify both an API path and a deep frontend path after deployment.
+
+## Public UAT deployment
+
+Keep the live Vercel project on `main`. Publish only the isolated `uat/telegram-slice-0` branch; Vercel treats other branches as Preview on the live project. Create separate UAT projects for the `server` and `client` directories. [Vercel monorepos](https://vercel.com/docs/monorepos), [Git branch tracking](https://vercel.com/docs/git#production-branch).
+
+1. Create the **API** Vercel project from this repository with Root Directory `server`. If Vercel requires an initial deployment from `main`, leave UAT secrets unset for that initial deployment. Immediately open **Settings → Environments → Production → Branch Tracking**, change it to `uat/telegram-slice-0`, and save. Set these Production environment variables: `APP_ENV=uat`, `DATABASE_URL` (Neon's **pooled** URL with `sslmode=verify-full`), `DB_SSL=true`, `DB_SSL_REJECT_UNAUTHORIZED=true`, and `DB_POOL_MAX=1`. Keep values out of Git. The bot token is not needed by the health-only Slice 0 API. Create a deployment from Git reference `uat/telegram-slice-0` after the settings are saved. [Express on Vercel](https://vercel.com/docs/frameworks/backend/express), [deploy from Git reference](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference).
+2. Record the API's assigned `https://...vercel.app` URL. Verify `/api/ping` and `/api/ready` there; readiness must report schema version 1.
+3. Add an `/api/:path*` rewrite in `client/vercel.json` to `https://<UAT-API-HOST>/api/:path*`, before the existing SPA catch-all. Commit and push that change on the same UAT branch. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites).
+4. Create the **frontend** Vercel project from the same repository with Root Directory `client`. Set Production Branch Tracking to `uat/telegram-slice-0` after its initial import, then deploy that Git reference. Build with `npm run build`, output directory `build`. Record its assigned public URL and verify its page reports **API and database ready**, including when opened at a deep path.
+5. In `@BotFather`, select `@RVRCMRBookingUATBot` and configure its Main Mini App URL to the frontend URL. Open the bot profile in Telegram and use **Launch app** to verify the placeholder loads. The bot webhook and account login belong to later slices. [Telegram Mini App setup](https://core.telegram.org/bots/webapps#launching-the-main-mini-app).
+
+## Evidence record
+
+Fill this in after external UAT resources are available:
+
+| Gate | Result / evidence |
+| --- | --- |
+| Schema installed and checked | Passed on Neon: version 1, 18 tables |
+| Duplicate Telegram ID rejected | Passed on Neon in rollback-only check |
+| Second confirmed booking for one slot rejected | Passed on Neon in rollback-only check |
+| Admin bootstrap rerun idempotent | Pending |
+| Seed rerun idempotent | Pending |
+| Transaction and outbox rollback test | Passed on Neon; verification rows removed |
+| Local `/api/ping` and `/api/ready` | 200; readiness reported schema version 1 |
+| Public `/api/ping` and `/api/ready` | Pending deployment |
+| Legacy routes unavailable | Local API returned 404; public check pending |
+| React production build | Passed locally |
+| Server automated tests | 8 passed locally |
+| Frontend opens in browser and Telegram | Pending |
+| Git revision and deployment ID | Pending |
+
+## Recovery notes
+
+- A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.
+- If readiness fails, check database connectivity, TLS configuration, and the `schema_migrations` row. Do not expose connection strings in API responses or logs.
+- If bootstrap is pointed at the wrong environment, stop before retrying. The setup scripts require `APP_ENV=uat`; verify the actual database project separately.
+- Rotating a bot token, OIDC secret, or database credential requires updating the hosting secret store and redeploying the affected service. Do not place replacement values in this document.

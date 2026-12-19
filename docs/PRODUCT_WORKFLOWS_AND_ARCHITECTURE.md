@@ -526,18 +526,20 @@ Only one logical scheduler should claim a scheduled task. Database locks or a jo
 
 PostgreSQL is the authoritative store for identity mapping, authorization, bids, allocations, bookings, sessions, audit records, and integration state.
 
-The browser and Mini App never receive database credentials and never connect directly to Supabase or PostgreSQL.
+The browser and Mini App never receive database credentials and never connect directly to PostgreSQL.
 
 ## 15. Deployment topology
 
-The initial deployment may use:
+The free UAT deployment should use:
 
 | Component | Initial host | Responsibility |
 | --- | --- | --- |
 | React application | Vercel | Website and Telegram Mini App UI. |
-| Express API and bot webhook | Render | Authentication, authorization, application services, and webhooks. |
-| Worker and scheduler | Render worker or separately scaled service | Outbox delivery, reminders, request expiry, and Calendar synchronization. |
-| PostgreSQL | Supabase | Trusted server-side persistence only. |
+| Express API and bot webhook | Vercel Function | Authentication, authorization, application services, and webhooks. Deploy the exported Express app separately or route it under the frontend origin. |
+| Outbox delivery and scheduler | Short-lived dispatcher with scheduled retries | Telegram and Calendar delivery, reminders, and request expiry. Avoid an always-on poller on free database compute. Select and test the trigger mechanism by Slice 2. |
+| PostgreSQL | Neon Free | Trusted server-side persistence only. |
+
+Neon is the free UAT database choice because this application uses its own Telegram authentication and only needs managed PostgreSQL. [Neon Free compute](https://neon.com/docs/introduction/plans) scales to zero; a continuous polling worker would consume its monthly compute allowance. [Supabase Free](https://supabase.com/docs/guides/platform/free-project-pausing) remains a valid alternative when its other services are needed, but it can pause after a week of low activity. [Render's Free web service](https://render.com/docs/free) sleeps after inactivity and takes about a minute to wake, so it is a poor fit for a responsive Telegram webhook. [Vercel supports exported Express apps](https://vercel.com/docs/frameworks/backend/express) as Functions.
 
 The public frontend should expose `/api/*` as a same-origin proxy to the Express service where practical. This simplifies secure HTTP-only cookies and avoids depending on third-party cookies inside Telegram WebViews.
 

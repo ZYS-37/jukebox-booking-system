@@ -1,12 +1,9 @@
-const { Pool, types } = require('pg')
+const { Pool } = require('pg')
 require('dotenv').config()
 
 const { compileSql, toLegacyCompatibleResult } = require('./dbCompat')
 
-// PostgreSQL COUNT/BIGINT values are strings by default. The application only
-// stores small identifiers and counts, so returning Numbers preserves the
-// response shape that the existing callback-based routes expect.
-types.setTypeParser(20, Number)
+// Keep PostgreSQL BIGINT values as strings so Telegram IDs are never rounded.
 
 const readBoolean = (value, fallback = false) => {
   if (value === undefined || value === null || value === '') return fallback
@@ -71,13 +68,27 @@ function query(sql, params, callback) {
   return promise
 }
 
-query('SELECT 1 AS ok', (err) => {
-  if (err) {
-    console.error('Database connection failed:', err.message)
-    return
+async function withTransaction(work, connectionPool = pool) {
+  const client = await connectionPool.connect()
+  let began = false
+  try {
+    await client.query('BEGIN')
+    began = true
+    const result = await work(client)
+    await client.query('COMMIT')
+    return result
+  } catch (error) {
+    if (began) {
+      try {
+        await client.query('ROLLBACK')
+      } catch (rollbackError) {
+        console.error('Transaction rollback failed:', rollbackError)
+      }
+    }
+    throw error
+  } finally {
+    client.release()
   }
+}
 
-  console.log('Connected to PostgreSQL database.')
-})
-
-module.exports = { query, pool }
+module.exports = { query, pool, withTransaction }

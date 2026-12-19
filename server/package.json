@@ -6,7 +6,14 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "db:install-schema": "node scripts/installSchema.js",
+    "db:check-schema": "node scripts/checkSchema.js",
+    "db:verify-constraints": "node scripts/verifyConstraints.js",
+    "db:verify-outbox": "node scripts/verifyOutbox.js",
+    "db:bootstrap-admin": "node scripts/bootstrapAdmin.js",
+    "db:seed-uat": "node scripts/seedUat.js",
+    "bot:inspect-uat": "node scripts/inspectUatBot.js"
   },
   "keywords": [],
   "author": "",
