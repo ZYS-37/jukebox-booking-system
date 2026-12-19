@@ -1,4 +1,4 @@
-name: Slice 0 foundation
+name: UAT foundation and authentication
 
 on:
   push:
@@ -34,6 +34,12 @@ jobs:
       UAT_RESIDENT_1_TELEGRAM_ID: '900000004'
       UAT_RESIDENT_2_TELEGRAM_ID: '900000005'
       UAT_UNCERTIFIED_TELEGRAM_ID: '900000006'
+      TELEGRAM_BOT_TOKEN: '12345:test-only-bot-token'
+      TELEGRAM_OIDC_CLIENT_ID: '12345'
+      TELEGRAM_OIDC_CLIENT_SECRET: 'test-only-oidc-secret'
+      TELEGRAM_OIDC_REDIRECT_URI: 'https://uat.example.test/api/auth/telegram/callback'
+      SESSION_SECRET: 'test-only-session-secret-for-disposable-ci'
+      PUBLIC_APP_URL: 'https://uat.example.test'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -61,5 +67,11 @@ jobs:
           npm --prefix server run db:verify-uat-seed
       - name: Run server tests
         run: npm --prefix server test
+      - name: Verify authentication and onboarding against PostgreSQL
+        env:
+          CI: 'true'
+          NODE_ENV: production
+          AUTH_SMOKE_ONBOARDING: 'true'
+        run: npm --prefix server run auth:smoke-uat
       - name: Build frontend
         run: npm --prefix client run build

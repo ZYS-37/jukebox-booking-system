@@ -2,6 +2,7 @@ const express = require('express')
 const helmet = require('helmet')
 require('dotenv').config()
 const { pool } = require('./db')
+const authRoutes = require('./auth/routes')
 
 const app = express()
 app.set('trust proxy', 1)
@@ -26,6 +27,8 @@ app.get('/api/ready', async (req, res) => {
     return res.status(503).json({ ready: false })
   }
 })
+
+app.use('/api', authRoutes)
 
 app.use((err, req, res, next) => {
   console.error(err)

@@ -14,9 +14,12 @@ jest.mock('../db', () => {
 const { pool } = require('../db')
 const app = require('../index')
 
-describe('Slice 0 API isolation', () => {
-  test('only health routes are mounted', async () => {
+describe('UAT API route isolation', () => {
+  test('legacy routes stay unavailable while the new session routes require authentication', async () => {
     await request(app).get('/api/ping').expect(200, { ok: true })
+    await request(app).get('/api/session').expect(200, { authenticated: false })
+    await request(app).get('/api/me').expect(401)
+    await request(app).post('/api/onboarding').send({ display_name: 'Tester' }).expect(401)
     await request(app).post('/api/auth/login').send({}).expect(404)
     await request(app).post('/api/individual/book').send({}).expect(404)
     await request(app).post('/api/band/confirm-booking').send({}).expect(404)

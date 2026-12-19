@@ -90,6 +90,14 @@ Fill this in after external UAT resources are available:
 | Frontend opens in browser and Telegram | Public page and deep link returned HTTP 200; first admin confirmed Telegram launch |
 | Git revision and deployment ID | Slice 0 CI fix at `bdb6213`; deployment IDs not recorded |
 
+## Slice 1 authentication rollout
+
+Slice 1 keeps Mini App and browser sessions on the same frontend origin. The browser callback URL registered in BotFather is `https://rvrc-mr-booking-system-uat-frontend.vercel.app/api/auth/telegram/callback`; Vercel forwards `/api/*` to the UAT API. Keep BotFather's OIDC signing algorithm at its default `RS256`.
+
+Before deploying Slice 1, set these **Production** variables on the **API** Vercel project: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID`, `TELEGRAM_OIDC_CLIENT_SECRET`, `TELEGRAM_OIDC_REDIRECT_URI`, `SESSION_SECRET`, and `PUBLIC_APP_URL`. The two URL values must match the callback and frontend origin above exactly. Copy credentials from the ignored `server/.env`, never from this document. A new Vercel deployment is required after changing environment variables.
+
+The local `auth:smoke-uat` command verified the approved admin's Mini App signature exchange, database session, logout, and OIDC start redirect against Neon. It removes the test session. Automated tests cover tampered and expired Mini App data, invalid OIDC claims and signatures, and tampered flow cookies. The CI workflow is configured to check new-user onboarding and a single pending approval request in a disposable database on its next run. A real Telegram browser login and Mini App launch remain the public Slice 1 gate after deployment.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

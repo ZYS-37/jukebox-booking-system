@@ -3,10 +3,10 @@ const { compileSql, toLegacyCompatibleResult } = require('../dbCompat')
 describe('PostgreSQL query compatibility', () => {
   test('converts scalar placeholders to PostgreSQL parameters', () => {
     expect(
-      compileSql('SELECT * FROM users WHERE id = ? AND email = ?', [7, 'a@b.test'])
+      compileSql('SELECT * FROM users WHERE id = ? AND telegram_user_id = ?', [7, '355977029'])
     ).toEqual({
-      text: 'SELECT * FROM users WHERE id = $1 AND email = $2',
-      values: [7, 'a@b.test']
+      text: 'SELECT * FROM users WHERE id = $1 AND telegram_user_id = $2',
+      values: [7, '355977029']
     })
   })
 

@@ -1,23 +1,58 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { AuthProvider, useAuth } from './auth/AuthProvider'
+
+const shell = { maxWidth: 540, margin: '8vh auto', padding: 24, fontFamily: 'system-ui, sans-serif', lineHeight: 1.5 }
+const button = { padding: '10px 16px', borderRadius: 8, border: 0, background: '#2979d1', color: '#fff', cursor: 'pointer' }
+
+function Onboarding() {
+  const { user, submitProfile } = useAuth()
+  const [name, setName] = useState(user.display_name === 'Telegram user' ? '' : user.display_name)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const submit = async event => {
+    event.preventDefault()
+    setError('')
+    setSaving(true)
+    try { await submitProfile(name) } catch (problem) { setError(problem.message) } finally { setSaving(false) }
+  }
+  return <>
+    <h2>Complete your profile</h2>
+    <p>Use the name that admins can match against the trusted resident roster. No email is needed.</p>
+    <form onSubmit={submit}>
+      <label htmlFor="display-name">Preferred display name</label><br />
+      <input id="display-name" value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={80}
+        style={{ width: '100%', boxSizing: 'border-box', padding: 10, margin: '8px 0 16px' }} />
+      <button style={button} disabled={saving}>{saving ? 'Submitting…' : 'Submit for approval'}</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+  </>
+}
+
+function Content() {
+  const { loading, user, error, blocked, logout } = useAuth()
+  const loginError = new URLSearchParams(window.location.search).get('auth_error')
+  return <main style={shell}>
+    <h1>Jukebox UAT</h1>
+    {loading && <p role="status">Checking your session…</p>}
+    {!loading && error && !blocked && <p role="alert">{error}</p>}
+    {!loading && loginError && <p role="alert">Telegram login did not complete. Please try again.</p>}
+    {!loading && blocked && <p role="status">Your account is {blocked}. Contact an admin if you need help.</p>}
+    {!loading && !user && !blocked && <>
+      <p>Log in with your Telegram account to request access.</p>
+      <a href="/api/auth/telegram/login" style={{ ...button, display: 'inline-block', textDecoration: 'none' }}>Log in with Telegram</a>
+    </>}
+    {!loading && user?.status === 'onboarding' && <Onboarding />}
+    {!loading && user?.status === 'pending' && <p role="status">Your request is awaiting an admin’s roster check.</p>}
+    {!loading && user?.status === 'approved' && <>
+      <p>Signed in as {user.display_name} ({user.role}).</p>
+      <p>Booking screens will be enabled in the next UAT slices.</p>
+    </>}
+    {!loading && user && <p><button onClick={logout} style={{ ...button, background: '#4d5966' }}>Log out</button></p>}
+  </main>
+}
 
 function App() {
-  const [health, setHealth] = useState('Checking API…')
-  useEffect(() => {
-    Promise.all([
-      fetch('/api/ping').then(async response => response.ok && (await response.json()).ok === true),
-      fetch('/api/ready').then(async response => response.ok && (await response.json()).ready === true)
-    ])
-      .then(([alive, ready]) => setHealth(alive && ready ? 'API and database ready' : 'Setup in progress'))
-      .catch(() => setHealth('Setup in progress'))
-  }, [])
-
-  return (
-    <main style={{ maxWidth: 560, margin: '10vh auto', padding: 24, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Jukebox UAT</h1>
-      <p>The Telegram booking app is being prepared.</p>
-      <p role="status">{health}</p>
-    </main>
-  )
+  return <AuthProvider><Content /></AuthProvider>
 }
 
 export default App

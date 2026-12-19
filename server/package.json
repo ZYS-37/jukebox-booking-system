@@ -14,14 +14,14 @@
     "db:bootstrap-admin": "node scripts/bootstrapAdmin.js",
     "db:seed-uat": "node scripts/seedUat.js",
     "db:verify-uat-seed": "node scripts/verifyUatSeed.js",
-    "bot:inspect-uat": "node scripts/inspectUatBot.js"
+    "bot:inspect-uat": "node scripts/inspectUatBot.js",
+    "auth:smoke-uat": "node scripts/smokeAuthUat.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
@@ -31,8 +31,7 @@
     "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.2.1",
     "node-telegram-bot-api": "^0.67.0",
-    "pg": "^8.16.3",
-    "resend": "^6.14.0"
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "jest": "^30.4.2",
