@@ -75,7 +75,16 @@ async function run() {
     assert.equal(review.status, 200)
     assert.equal(review.body.run.bid_snapshot.length, 6)
     const firstResult = review.body.run.results.find(result => result.suggested_band_id !== null)
+    const secondResult = review.body.run.results.find(result => result.suggested_band_id !== null && result.id !== firstResult.id)
     assert.ok(firstResult)
+    assert.ok(secondResult)
+    assert.equal((await put(`/api/admin/allocation-runs/${runId}/results/${secondResult.id}`, admin,
+      { final_band_id: firstResult.suggested_band_id, reason: 'Try a duplicate winner' })).status, 409)
+    await pool.query('UPDATE allocation_results SET final_band_id = $1 WHERE id = $2',
+      [firstResult.suggested_band_id, secondResult.id])
+    assert.equal((await post(`/api/admin/allocation-runs/${runId}/finalize`, admin)).status, 409)
+    await pool.query('UPDATE allocation_results SET final_band_id = $1 WHERE id = $2',
+      [secondResult.suggested_band_id, secondResult.id])
     assert.equal((await put(`/api/admin/allocation-runs/${runId}/results/${firstResult.id}`, admin,
       { final_band_id: null, reason: '' })).status, 400)
     assert.equal((await put(`/api/admin/allocation-runs/${runId}/results/${firstResult.id}`, admin,
@@ -104,6 +113,7 @@ async function run() {
     assert.equal(finalized.status, 200, JSON.stringify(finalized.body))
     assert.equal(finalized.body.week, week)
     assert.equal(finalized.body.nextWeek, next)
+    assert.equal(finalized.body.confirmedBookings, 2)
     assert.equal((await post(`/api/admin/allocation-runs/${runId}/finalize`, admin)).status, 409)
 
     const bookings = await pool.query(
@@ -111,7 +121,7 @@ async function run() {
        WHERE allocation_run_id = $1 AND status = 'confirmed' GROUP BY band_id`, [runId]
     )
     assert.ok(bookings.rows.length > 0)
-    assert.ok(bookings.rows.every(row => row.total <= 2))
+    assert.ok(bookings.rows.every(row => row.total <= 1))
     const states = await request(app).get('/api/booking-weeks').set('Cookie', leader1)
     assert.equal(states.body.weeks.find(item => item.week === week).phase, 'individual_open')
     assert.equal(states.body.weeks.find(item => item.week === next).bidding_open, true)

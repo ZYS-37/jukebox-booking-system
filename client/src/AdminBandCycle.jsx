@@ -110,7 +110,7 @@ export default function AdminBandCycle() {
 
   return <section aria-labelledby="band-cycle-title" style={{ marginTop: 32 }}>
     <h2 id="band-cycle-title">Band bidding and allocation</h2>
-    <p>Week 0 bids close by Thursday 12:00 Singapore time in Week −1. Finalization confirms band slots, opens Week 0 individual requests, and opens Week 1 band bidding.</p>
+    <p>Week 0 bids close by Thursday 12:00 Singapore time in Week −1. Each band can win one slot. Finalization confirms band slots, opens Week 0 individual requests, and opens Week 1 band bidding.</p>
     <button style={button} onClick={refresh}>Refresh</button>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}

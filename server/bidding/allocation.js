@@ -3,6 +3,7 @@ const { pool, withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 const { addDays, deadlineFor, isMonday, weekStartFor } = require('./dates')
 const { BiddingError, requireAdmin, bidValue } = require('./service')
+const MAX_BAND_SLOTS = 1
 
 function slotKey(bid) { return `${bid.slot_date}:${bid.slot_time}` }
 function draw(seed, key, bidId) {
@@ -30,14 +31,14 @@ function calculateAllocation(bids, seed, occupied = []) {
       draw(seed, key, a.id).localeCompare(draw(seed, key, b.id)))
     let winner = null
     if (!occupiedSet.has(key)) {
-      winner = candidates.find(candidate => (wins.get(candidate.band_id) || 0) < 2) || null
+      winner = candidates.find(candidate => (wins.get(candidate.band_id) || 0) < MAX_BAND_SLOTS) || null
       if (winner) wins.set(winner.band_id, (wins.get(winner.band_id) || 0) + 1)
     }
     const annotated = candidates.map(candidate => {
       let reason
       if (occupiedSet.has(key)) reason = 'slot_already_booked'
       else if (winner?.id === candidate.id) reason = 'winner'
-      else if ((wins.get(candidate.band_id) || 0) >= 2) reason = 'band_weekly_cap'
+      else if ((wins.get(candidate.band_id) || 0) >= MAX_BAND_SLOTS) reason = 'band_weekly_cap'
       else if (!winner) reason = 'no_eligible_band'
       else if (candidate.score < winner.score) reason = 'lower_score'
       else if (candidate.rank > winner.rank) reason = 'lower_preference'
@@ -178,7 +179,7 @@ async function overrideResult({ runId, resultId, finalBandId, reason, actorId })
          WHERE allocation_run_id = $1 AND id <> $2 AND final_band_id = $3`,
         [runId, resultId, finalBandId]
       )
-      if (count.rows[0].total >= 2) throw new BiddingError('A band may receive at most two slots.', 409)
+      if (count.rows[0].total >= MAX_BAND_SLOTS) throw new BiddingError('A band may receive at most one allocated slot per week.', 409)
     }
     await client.query(
       `UPDATE allocation_results SET final_band_id = $1, override_by = $2, override_reason = $3
@@ -223,7 +224,7 @@ async function finalizeRun(runId, actorId) {
         throw new BiddingError('An override no longer matches a bidder.', 409)
       }
       const count = (wins.get(result.final_band_id) || 0) + 1
-      if (count > 2) throw new BiddingError('A band exceeds the two-slot weekly cap.', 409)
+      if (count > MAX_BAND_SLOTS) throw new BiddingError('A band exceeds the one-slot weekly allocation cap.', 409)
       wins.set(result.final_band_id, count)
     }
     if (wins.size) {

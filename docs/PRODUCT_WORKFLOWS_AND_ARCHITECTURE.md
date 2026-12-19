@@ -286,7 +286,7 @@ The backend derives bid values from rank and band type. Clients do not submit au
 ### 9.1 Allocation principles
 
 - Each slot has at most one winning band.
-- Each band may receive at most two slots in a target week.
+- Once a band wins one normal-week allocation slot, it is excluded from all later slot decisions for that target week. Each band receives at most one allocated slot per week.
 - Higher effective bid value wins.
 - Lower preference rank wins when effective values differ only through other configured factors.
 - Equal-score, equal-rank ties are resolved randomly using a recorded random seed or recorded draw result.
@@ -301,7 +301,7 @@ The backend derives bid values from rank and band type. Clients do not submit au
 3. The API takes a consistent snapshot of eligible bids and band types.
 4. The allocation service calculates suggested winners and loss explanations.
 5. The service saves an immutable allocation-run record and its results.
-6. The admin reviews the grid, ties, two-slot caps, and loss explanations.
+6. The admin reviews the grid, ties, one-slot band cap, and loss explanations.
 7. The admin may replace a suggested winner with another eligible bidder, or leave the slot unallocated, and records a reason.
 8. The admin finalizes the week.
 9. Finalization creates one `confirmed` band booking for each accepted slot.
@@ -802,7 +802,7 @@ Alerts should cover:
 
 - Band-type scoring.
 - Unique ranks and slots.
-- Two-slot weekly cap.
+- One-slot weekly allocation cap.
 - Tie recording and reproducibility.
 - Admin override audit trail.
 - Loss explanation categories.

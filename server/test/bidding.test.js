@@ -15,7 +15,7 @@ test('Singapore week and Thursday noon cutoff are exact', () => {
   expect(bidValue(1, 'cbtr')).toBe(4)
 })
 
-test('allocation uses a repeatable tie draw and at most two wins per band', () => {
+test('allocation uses a repeatable tie draw and only one win per band', () => {
   const bids = [
     { id: '1', band_id: 1, band_name: 'A', slot_date: '2026-12-28', slot_time: '07:00', rank: 1, score: 3 },
     { id: '2', band_id: 2, band_name: 'B', slot_date: '2026-12-28', slot_time: '07:00', rank: 1, score: 3 },
@@ -31,5 +31,6 @@ test('allocation uses a repeatable tie draw and at most two wins per band', () =
     if (row.final_band_id !== null) counts[row.final_band_id] = (counts[row.final_band_id] || 0) + 1
     return counts
   }, {})
-  expect(Object.values(wins).every(count => count <= 2)).toBe(true)
+  expect(Object.values(wins).every(count => count <= 1)).toBe(true)
+  expect(first.filter(row => row.final_band_id !== null)).toHaveLength(2)
 })
