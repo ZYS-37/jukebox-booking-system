@@ -15,6 +15,7 @@ CREATE TABLE users (
   status TEXT NOT NULL DEFAULT 'onboarding'
     CHECK (status IN ('onboarding','pending','approved','rejected','suspended')),
   is_mr_certified BOOLEAN NOT NULL DEFAULT FALSE,
+  CONSTRAINT users_approved_certified CHECK (status <> 'approved' OR is_mr_certified),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

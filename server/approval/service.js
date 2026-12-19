@@ -60,7 +60,7 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
     }
 
     const status = action === 'reject' ? 'rejected' : 'approved'
-    const certified = action === 'approve_certify'
+    const certified = status === 'approved'
     await client.query(
       `UPDATE users SET status = $1, is_mr_certified = $2, updated_at = NOW() WHERE id = $3`,
       [status, certified, request.user_id]
@@ -75,13 +75,6 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [request.id, request.user_id, actorUserId, status, source, cleanReason]
     )
-    if (certified) {
-      await client.query(
-        `INSERT INTO approval_events (request_id, user_id, actor_user_id, action, source, reason)
-         VALUES ($1, $2, $3, 'certified', $4, $5)`,
-        [request.id, request.user_id, actorUserId, source, cleanReason]
-      )
-    }
     if (status === 'rejected') {
       await client.query('UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [request.user_id])
     }
@@ -123,7 +116,10 @@ async function changeAccountStatus({ userId, actorUserId, action, source, reason
       )
       if (!others.rows.length) throw new ApprovalError('Assign another active admin before suspending yourself.', 409)
     }
-    await client.query('UPDATE users SET status = $1, updated_at = NOW() WHERE id = $2', [status, user.id])
+    await client.query(
+      `UPDATE users SET status = $1,
+         is_mr_certified = CASE WHEN $1 = 'approved' THEN TRUE ELSE is_mr_certified END,
+         updated_at = NOW() WHERE id = $2`, [status, user.id])
     if (action === 'suspend') {
       await client.query('UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [user.id])
     }

@@ -16,13 +16,11 @@ async function openWeek(client, date) {
   const state = await client.query('SELECT mode, phase FROM booking_weeks WHERE target_week_monday = $1 FOR UPDATE', [mondayOf(date)])
   if (!weekOpen(state.rows[0])) throw new BookingError('Individual requests are closed for this week.', 409)
 }
-async function actor(client, id, { admin = false, certified = false } = {}) {
-  const result = await client.query('SELECT id, role, status, is_mr_certified FROM users WHERE id = $1', [id])
+async function actor(client, id, { admin = false } = {}) {
+  const result = await client.query('SELECT id, role, status FROM users WHERE id = $1', [id])
   const user = result.rows[0]
-  if (!user || user.status !== 'approved' || (admin && user.role !== 'admin') ||
-      (certified && !user.is_mr_certified)) {
-    throw new BookingError(admin ? 'Approved admin access required.' :
-      certified ? 'MR certification and approval are required.' : 'Approved account required.', 403)
+  if (!user || user.status !== 'approved' || (admin && user.role !== 'admin')) {
+    throw new BookingError(admin ? 'Approved admin access required.' : 'Approved account required.', 403)
   }
   return user
 }
@@ -40,7 +38,7 @@ async function submitIndividual({ actorId, slotDate, slotTime }) {
   validateSlot(slotDate, slotTime)
   return withTransaction(async client => {
     await lockSlot(client, slotDate, slotTime)
-    await actor(client, actorId, { certified: true })
+    await actor(client, actorId)
     await openWeek(client, slotDate)
     if (start(slotDate, slotTime) - Date.now() < 72 * 3600000) throw new BookingError('Submit at least 72 hours before the slot.', 409)
     const occupied = await client.query("SELECT id FROM bookings WHERE slot_date = $1 AND slot_time = $2 AND status = 'confirmed'", [slotDate, slotTime])

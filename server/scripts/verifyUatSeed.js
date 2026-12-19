@@ -12,7 +12,7 @@ async function verifyUatSeed() {
   const result = await pool.query(
     `SELECT
        (SELECT COUNT(*)::int FROM users WHERE display_name IN
-         ('UAT Leader 1', 'UAT Leader 2', 'UAT Resident 1', 'UAT Resident 2', 'UAT Uncertified')) AS testers,
+         ('UAT Leader 1', 'UAT Leader 2', 'UAT Resident 1', 'UAT Resident 2', 'UAT Member 3')) AS testers,
        (SELECT COUNT(*)::int FROM bands WHERE name IN ('UAT Band 1', 'UAT Band 2')) AS bands,
        (SELECT COUNT(*)::int FROM booking_weeks WHERE target_week_monday = $1) AS weeks,
        (SELECT COUNT(*)::int FROM bidding_windows WHERE target_week_monday = $1) AS windows`,

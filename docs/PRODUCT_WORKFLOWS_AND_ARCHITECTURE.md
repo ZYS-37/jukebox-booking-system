@@ -20,7 +20,7 @@ The following decisions are settled for the initial production release:
 1. **Telegram is the identity provider.** Every account is linked to one immutable Telegram user ID.
 2. **There are no application passwords.** Password login, password resets, and password storage are not part of the new system.
 3. **Accounts use Telegram IDs only.** No email address is collected, stored, matched, or used in any account, approval, booking, or notification process.
-4. **Admins verify eligibility against a trusted roster.** Admin approval is the authoritative check that a Telegram user is an eligible RVRC resident and, where applicable, MR-certified.
+4. **Admins verify eligibility against a trusted roster.** Admin approval is the authoritative check that a Telegram user is an eligible RVRC member. Every approved account, including an administrator, is treated as MR-certified; there is no separate certification decision.
 5. **The same React application serves both access paths.** It runs as a Telegram Mini App and as a conventional website.
 6. **Mini App users authenticate from signed Telegram initialization data.** Website users authenticate with Telegram Login/OIDC.
 7. **Admin approval is available in Telegram and on the web.** Both surfaces invoke the same backend approval service and produce the same audit record.
@@ -41,7 +41,7 @@ The following decisions are settled for the initial production release:
 - Automate weekly band bidding and produce explainable allocation suggestions.
 - Let admins review and override allocation suggestions before finalization.
 - Let band leaders release confirmed slots they will not use.
-- Let certified individuals request available slots and receive an admin decision.
+- Let approved individuals request available slots and receive an admin decision.
 - Keep the database, Telegram messages, and Google Calendar eventually consistent without losing booking state when an integration fails.
 - Preserve an auditable history of approvals, allocations, booking changes, and administrative actions.
 
@@ -60,15 +60,13 @@ The following decisions are settled for the initial production release:
 
 ### 4.1 Resident user
 
-An approved, MR-certified resident may:
+An approved resident may:
 
 - View the shared booking calendar.
 - Request available individual practice slots and track admin decisions.
 - Withdraw a pending request or cancel an approved booking.
 - View bands of which they are a member.
 - View their booking and cancellation history.
-
-An approved resident who is not MR-certified may view public member information but may not create individual bookings.
 
 ### 4.2 Band leader
 
@@ -86,7 +84,6 @@ Authorization depends on the leader relationship stored in the database, not sol
 An administrator may:
 
 - Approve, reject, suspend, and restore users.
-- Mark or unmark MR certification.
 - Create and manage bands and membership.
 - Assign band leaders and band types.
 - Open and close bidding windows.
@@ -200,10 +197,8 @@ Only pre-registered origins and callback URLs may participate in the web login f
    - Telegram user ID.
    - Telegram display information.
    - Last-seen Telegram handle for roster matching.
-   - Current MR-certification selection, if any.
 4. The message offers these actions:
-   - **Approve and certify**.
-   - **Approve without certification**.
+   - **Approve**.
    - **Reject**.
    - **Open in Mini App**.
 5. Telegram sends the button callback to the bot webhook.
@@ -220,7 +215,7 @@ If another admin has already processed the request, the callback returns the exi
 1. An administrator opens the pending-users view.
 2. The page requests pending approval records from the API.
 3. The administrator matches the last-seen Telegram handle against the trusted roster outside the application. The interface also shows the immutable Telegram ID for audit.
-4. The administrator approves, approves and certifies, or rejects the applicant.
+4. The administrator approves or rejects the applicant.
 5. The web endpoint invokes the same approval service used by the Telegram callback.
 6. The API records the action with source `web` and emits the same notification event.
 7. Any outstanding Telegram approval messages are edited to show the result.
@@ -232,7 +227,7 @@ If another admin has already processed the request, the callback returns the exi
 - The browser and Telegram callback never supply the authoritative admin identity; it comes from the authenticated session or verified Telegram sender.
 - A user cannot approve themselves.
 - The last active administrator cannot demote or suspend themselves without first assigning another administrator.
-- Every approval, rejection, suspension, restoration, and certification change is audited.
+- Every approval, rejection, suspension, and restoration is audited.
 
 ## 8. Band bidding workflow
 
@@ -344,7 +339,7 @@ Running the allocation produces suggestions and does not create a Calendar event
 
 ### 11.1 Eligibility and timing
 
-- The user must be `approved` and MR-certified.
+- The user must be `approved`; approval automatically grants individual request eligibility, including to admins.
 - For a normal target week, requests open when that week's band allocation is finalized by an admin.
 - For an admin-released holiday week, requests open when the admin releases that week.
 - A request must be submitted at least 72 hours before the slot starts in either mode.
@@ -368,7 +363,7 @@ Multiple pending requests may target one slot. They are visible to the admin as 
 
 1. The user selects a slot in a released week.
 2. The client shows availability and explains that admin confirmation is required.
-3. The API verifies user status, certification, week release state, 72-hour lead time, and slot availability.
+3. The API verifies user status, week release state, 72-hour lead time, and slot availability.
 4. The API creates a `pending` booking request, not an occupied booking.
 5. The transaction emits `booking_request.submitted` and notifies admins.
 6. The user sees the request as pending until an admin decides.
@@ -414,7 +409,7 @@ An admin may cancel any `confirmed` booking. The admin must provide a reason. Th
 
 1. The admin selects a number of future Monday-to-Sunday weeks to release for holiday booking and confirms the exact dates shown in the UI.
 2. The API rejects any selected week that already has an active normal bidding window, allocation, or booking. It marks the remaining selected weeks as `holiday_released`; it does not open normal band bidding or run weekly allocation for those weeks.
-3. From release until each slot's 72-hour request cutoff, approved MR-certified individuals may request that slot. Band leaders may request a future slot for an active band they lead until the slot starts.
+3. From release until each slot's 72-hour request cutoff, approved individuals may request that slot. Band leaders may request a future slot for an active band they lead until the slot starts.
 4. Both types of request enter the same `pending` admin queue. No request occupies the slot until an admin confirms it.
 5. Admin approval locks the slot, rechecks availability, and creates a `confirmed` individual or band booking. Competing pending requests become `unavailable`.
 6. Both normal and holiday band bookings are confirmed by an admin decision; no leader confirmation step applies.
@@ -557,10 +552,10 @@ The logical architecture does not depend on these specific hosting vendors.
 
 ### 16.1 Identity and administration
 
-- `users`: Unique Telegram user ID, Telegram private chat ID, display/profile fields, role, status, and certification; no email field.
+- `users`: Unique Telegram user ID, Telegram private chat ID, display/profile fields, and role and status; no email field. The legacy certification flag is retained for compatibility and set to true on approval.
 - `sessions`: Hashed opaque session tokens, expiry, usage, and revocation.
 - `approval_requests`: Current approval request and decision state.
-- `approval_events`: Append-only approval and certification audit history.
+- `approval_events`: Append-only approval history, including historical certification entries.
 - `bot_action_tokens`: Opaque, expiring, single-use Telegram actions.
 
 ### 16.2 Bands and bidding
@@ -660,7 +655,6 @@ GET  /api/admin/approval-requests
 POST /api/admin/approval-requests/:id/decision
 GET  /api/admin/users?status=approved|suspended
 POST /api/admin/users/:id/status
-POST /api/admin/users/:id/certification
 ```
 
 ### 18.4 Bidding and allocation
@@ -722,7 +716,7 @@ The webhook must verify Telegram's configured secret-token header before process
 - Load current account status and permissions on protected requests.
 - Check band leadership against database relationships.
 - Require approved-admin authorization for every administrative mutation, including bot callbacks.
-- Never trust role, user ID, band ID ownership, certification, or approval status supplied by the client.
+- Never trust role, user ID, band ID ownership, or approval status supplied by the client.
 
 ### 19.3 Telegram bot
 
@@ -742,7 +736,7 @@ The webhook must verify Telegram's configured secret-token header before process
 
 ### 19.5 Data and audit
 
-- Preserve approval, certification, allocation override, booking transition, and admin-action history.
+- Preserve approval, historical certification, allocation override, booking transition, and admin-action history.
 - Avoid logging bot tokens, session tokens, OIDC authorization codes, raw Mini App initialization data, or roster details unnecessarily.
 - Restrict production database access to trusted server roles.
 
@@ -782,7 +776,7 @@ Alerts should cover:
 - Non-admin Telegram users cannot process approval callbacks.
 - Two admins acting concurrently produce one decision and one notification set.
 - Expired or reused callback tokens are rejected safely.
-- Certification and approval audit entries identify the correct actor and source.
+- Approval audit entries identify the correct actor and source; historical certification entries remain available.
 
 ### 21.3 Booking tests
 

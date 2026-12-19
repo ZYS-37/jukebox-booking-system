@@ -16,11 +16,11 @@ async function seedUat() {
   requireUatEnvironment()
   const week = targetWeek()
   const specs = [
-    ['UAT_LEADER_1_TELEGRAM_ID', 'UAT Leader 1', 'band', true],
-    ['UAT_LEADER_2_TELEGRAM_ID', 'UAT Leader 2', 'band', true],
-    ['UAT_RESIDENT_1_TELEGRAM_ID', 'UAT Resident 1', 'individual', true],
-    ['UAT_RESIDENT_2_TELEGRAM_ID', 'UAT Resident 2', 'individual', true],
-    ['UAT_UNCERTIFIED_TELEGRAM_ID', 'UAT Uncertified', 'individual', false]
+    ['UAT_LEADER_1_TELEGRAM_ID', 'UAT Leader 1', 'band'],
+    ['UAT_LEADER_2_TELEGRAM_ID', 'UAT Leader 2', 'band'],
+    ['UAT_RESIDENT_1_TELEGRAM_ID', 'UAT Resident 1', 'individual'],
+    ['UAT_RESIDENT_2_TELEGRAM_ID', 'UAT Resident 2', 'individual'],
+    ['UAT_UNCERTIFIED_TELEGRAM_ID', 'UAT Member 3', 'individual']
   ]
   const ids = specs.map(([name]) => parseTelegramId(process.env[name], name))
   const adminId = parseTelegramId(process.env.UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID, 'UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID')
@@ -29,7 +29,7 @@ async function seedUat() {
   return withTransaction(async client => {
     const users = []
     for (let i = 0; i < specs.length; i++) {
-      const [, name, role, certified] = specs[i]
+      const [, name, role] = specs[i]
       const result = await client.query(
         `INSERT INTO users (telegram_user_id, display_name, role, status, is_mr_certified)
          VALUES ($1, $2, $3, 'approved', $4)
@@ -37,7 +37,7 @@ async function seedUat() {
            SET display_name = EXCLUDED.display_name, role = EXCLUDED.role,
                status = 'approved', is_mr_certified = EXCLUDED.is_mr_certified, updated_at = NOW()
          RETURNING id`,
-        [ids[i], name, role, certified]
+        [ids[i], name, role, true]
       )
       users.push(result.rows[0].id)
     }

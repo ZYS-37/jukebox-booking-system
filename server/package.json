@@ -19,7 +19,8 @@
     "approval:smoke-uat": "node scripts/smokeApprovalUat.js",
     "bot:register-webhook-uat": "node scripts/registerUatWebhook.js",
     "bidding:smoke-uat": "node scripts/smokeBiddingUat.js",
-    "booking:smoke-uat": "node scripts/smokeBookingRequestsUat.js"
+    "booking:smoke-uat": "node scripts/smokeBookingRequestsUat.js",
+    "db:backfill-approved-certification": "node scripts/backfillApprovedCertification.js"
   },
   "keywords": [],
   "author": "",

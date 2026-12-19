@@ -31,7 +31,7 @@ export default function AdminApprovals() {
       const result = await apiFetch(`/admin/approval-requests/${item.id}/decision`, {
         method: 'POST', body: JSON.stringify({ action, roster_confirmed: confirmed[item.id] === true })
       })
-      setNotice(`${item.display_name}: ${result.status}${result.certified ? ' and MR-certified' : ''}.`)
+      setNotice(`${item.display_name}: ${result.status}.`)
       await refresh()
     } catch (problem) { setError(problem.message) } finally { setBusy(null) }
   }
@@ -55,7 +55,6 @@ export default function AdminApprovals() {
       </label>
       <div>
         <button style={actionButton} disabled={busy === item.id || !item.telegram_username || !confirmed[item.id]} onClick={() => decide(item, 'approve')}>Approve</button>
-        <button style={actionButton} disabled={busy === item.id || !item.telegram_username || !confirmed[item.id]} onClick={() => decide(item, 'approve_certify')}>Approve + certify</button>
         <button style={actionButton} disabled={busy === item.id} onClick={() => decide(item, 'reject')}>Reject</button>
       </div>
     </article>)}

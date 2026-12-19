@@ -60,15 +60,15 @@ async function run() {
     assert.equal(unverified.status, 400)
     const web = await request(app).post(`/api/admin/approval-requests/${webRequestId}/decision`)
       .set('Origin', process.env.PUBLIC_APP_URL).set('Cookie', adminCookie)
-      .send({ action: 'approve_certify', roster_confirmed: true })
+      .send({ action: 'approve', roster_confirmed: true })
     assert.equal(web.status, 200)
     assert.equal(web.body.certified, true)
     const repeat = await request(app).post(`/api/admin/approval-requests/${webRequestId}/decision`)
       .set('Origin', process.env.PUBLIC_APP_URL).set('Cookie', adminCookie)
-      .send({ action: 'approve_certify', roster_confirmed: true })
+      .send({ action: 'approve', roster_confirmed: true })
     assert.equal(repeat.body.alreadyDecided, true)
     const webAudit = await pool.query('SELECT action FROM approval_events WHERE request_id = $1 ORDER BY id', [webRequestId])
-    assert.deepEqual(webAudit.rows.map(row => row.action), ['approved', 'certified'])
+    assert.deepEqual(webAudit.rows.map(row => row.action), ['approved'])
     const member = await pool.query('SELECT user_id FROM approval_requests WHERE id = $1', [webRequestId])
     const memberId = member.rows[0].user_id
     const forbiddenStatus = await request(app).post(`/api/admin/users/${memberId}/status`)
@@ -103,7 +103,7 @@ async function run() {
     const botCookie = await login('900000097', 'ci_bot_applicant')
     const botRequestId = await submit(botCookie)
     const buttons = await makeApprovalButtons(botRequestId)
-    const approveData = buttons.inline_keyboard[0][1].callback_data
+    const approveData = buttons.inline_keyboard[0][0].callback_data
     const deny = await request(app).post('/api/telegram/webhook')
       .send({ callback_query: { id: 'bad-secret', from: { id: Number(adminId) }, data: approveData } })
     assert.equal(deny.status, 403)
@@ -129,6 +129,10 @@ async function run() {
       assert.equal(approved.status, 200)
       const final = await pool.query('SELECT status FROM approval_requests WHERE id = $1', [botRequestId])
       assert.equal(final.rows[0].status, 'approved')
+      const botMember = await pool.query(
+        `SELECT is_mr_certified FROM users WHERE id = (SELECT user_id FROM approval_requests WHERE id = $1)`,
+        [botRequestId])
+      assert.equal(botMember.rows[0].is_mr_certified, true)
       const botAudit = await pool.query('SELECT source, action FROM approval_events WHERE request_id = $1', [botRequestId])
       assert.deepEqual(botAudit.rows, [{ source: 'telegram', action: 'approved' }])
     } finally { global.fetch = originalFetch }

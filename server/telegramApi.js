@@ -22,7 +22,7 @@ function tokenHash(token) { return crypto.createHash('sha256').update(token).dig
 
 async function makeApprovalButtons(requestId) {
   const actions = [
-    ['approve_certify', 'Approve + certify'], ['approve', 'Approve'], ['reject', 'Reject']
+    ['approve', 'Approve'], ['reject', 'Reject']
   ]
   const buttons = []
   for (const [action, label] of actions) {

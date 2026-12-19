@@ -250,7 +250,7 @@ async function deliver(event) {
     await telegramCall('sendMessage', {
       chat_id: p.chatId,
       text: p.status === 'approved'
-        ? `Your Jukebox account is approved${p.certified ? ' and MR-certified' : ''}. Open the app to continue.`
+        ? 'Your Jukebox account is approved. Open the app to continue.'
         : 'Your Jukebox account request was declined. Contact an admin if you need help.'
     })
     return

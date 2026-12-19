@@ -62,7 +62,7 @@ export default function BookingCalendar() {
   const ownBandIds = new Set(bands.map(item => Number(item.id)))
   const selectedBooking = selected && bookingBySlot.get(key(selected.date, selected.time))
   const selectedRequest = selected && pendingBySlot.get(key(selected.date, selected.time))
-  const eligible = selected && !selectedBooking && !selectedRequest && user.is_mr_certified &&
+  const eligible = selected && !selectedBooking && !selectedRequest &&
     canRequest(state, selected.date, selected.time)
   return <section className="booking-calendar" aria-labelledby="booking-calendar-title">
     <div className="booking-calendar-heading">
@@ -119,7 +119,7 @@ export default function BookingCalendar() {
         }}>Cancel booking as admin</button>}
       {selectedBooking?.booking_type === 'band' && ownBandIds.has(Number(selectedBooking.band_id)) &&
         <button disabled={busy} onClick={() => { if (window.confirm('Release this band slot?')) act(`/bookings/${selectedBooking.id}/release`) }}>Release slot</button>}
-      {!eligible && !selectedBooking && !selectedRequest && <p>This slot is not open for a new request{!user.is_mr_certified ? ' because MR certification is required' : ''}.</p>}
+      {!eligible && !selectedBooking && !selectedRequest && <p>This slot is not open for a new request.</p>}
     </div>}
     <h3>My requests</h3>
     {requests.length ? <ul className="booking-request-list">{requests.map(request =>

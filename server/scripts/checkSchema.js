@@ -43,6 +43,11 @@ async function checkSchema(client = pool) {
   for (const name of ['bookings_one_confirmed_per_slot', 'booking_weeks_monday_unique']) {
     if (!indexSet.has(name)) throw new Error(`Missing required index: ${name}`)
   }
+  const constraints = await client.query(
+    `SELECT conname FROM pg_constraint WHERE conrelid = 'users'::regclass`)
+  if (!constraints.rows.some(row => row.conname === 'users_approved_certified')) {
+    throw new Error('Missing approved-account certification constraint.')
+  }
   return { version: 1, tableCount: requiredTables.length }
 }
 
