@@ -21,7 +21,8 @@
     "bidding:smoke-uat": "node scripts/smokeBiddingUat.js",
     "booking:smoke-uat": "node scripts/smokeBookingRequestsUat.js",
     "db:remove-certification": "node scripts/removeCertificationUat.js",
-    "db:smoke-remove-certification": "node scripts/smokeRemoveCertificationUat.js"
+    "db:smoke-remove-certification": "node scripts/smokeRemoveCertificationUat.js",
+    "holiday:smoke-uat": "node scripts/smokeHolidayUat.js"
   },
   "keywords": [],
   "author": "",

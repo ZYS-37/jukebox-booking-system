@@ -7,9 +7,13 @@ const TIMES = ['07:00', '09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '2
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const addDays = (day, amount) => new Date(Date.parse(`${day}T00:00:00Z`) + amount * 86400000).toISOString().slice(0, 10)
 const key = (date, time) => `${date}:${time}`
-const canRequest = (weekState, date, time) =>
-  weekState?.phase === 'individual_open' && weekState.mode === 'normal' &&
+const canRequestIndividual = (weekState, date, time) =>
+  ((weekState?.phase === 'individual_open' && weekState.mode === 'normal') ||
+    (weekState?.phase === 'holiday_released' && weekState.mode === 'holiday')) &&
   Date.parse(`${date}T${time}:00+08:00`) - Date.now() >= 72 * 3600000
+const canRequestHolidayBand = (weekState, date, time) =>
+  weekState?.mode === 'holiday' && weekState.phase === 'holiday_released' &&
+  Date.parse(`${date}T${time}:00+08:00`) > Date.now()
 
 export default function BookingCalendar() {
   const { user } = useAuth()
@@ -19,6 +23,7 @@ export default function BookingCalendar() {
   const [pendingRequests, setPendingRequests] = useState([])
   const [requests, setRequests] = useState([])
   const [bands, setBands] = useState([])
+  const [selectedBandId, setSelectedBandId] = useState('')
   const [selected, setSelected] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -28,6 +33,7 @@ export default function BookingCalendar() {
       const [states, own] = await Promise.all([apiFetch('/booking-weeks'), apiFetch('/bands/mine')])
       setWeeks(states.weeks)
       setBands(own.bands)
+      setSelectedBandId(current => current || String(own.bands[0]?.id || ''))
       setWeek(current => current || states.weeks.find(item => item.phase === 'individual_open')?.week || states.weeks[0]?.week || '')
     } catch (problem) { setError(problem.message) }
   }
@@ -69,11 +75,15 @@ export default function BookingCalendar() {
   const ownBandIds = new Set(bands.map(item => Number(item.id)))
   const selectedBooking = selected && bookingBySlot.get(key(selected.date, selected.time))
   const selectedPending = selected ? pendingBySlot.get(key(selected.date, selected.time)) || [] : []
-  const selectedRequest = selected && requests.find(item => item.status === 'pending' &&
+  const ownPending = selected ? requests.filter(item => item.status === 'pending' &&
     item.slot_date === selected.date && item.slot_time === selected.time &&
-    Date.parse(`${item.slot_date}T${item.slot_time}:00+08:00`) > Date.now())
-  const eligible = selected && !selectedBooking && !selectedRequest &&
-    canRequest(state, selected.date, selected.time)
+    Date.parse(`${item.slot_date}T${item.slot_time}:00+08:00`) > Date.now()) : []
+  const eligible = selected && !selectedBooking && !ownPending.some(item => item.booking_type === 'individual') &&
+    canRequestIndividual(state, selected.date, selected.time)
+  const bandEligible = selected && !selectedBooking && selectedBandId &&
+    !ownPending.some(item => item.booking_type === 'band' &&
+      Number(item.band_id) === Number(selectedBandId)) &&
+    canRequestHolidayBand(state, selected.date, selected.time)
   return <section className="booking-calendar" aria-labelledby="booking-calendar-title">
     <div className="booking-calendar-heading">
       <div><h2 id="booking-calendar-title">Practice room calendar</h2>
@@ -97,7 +107,8 @@ export default function BookingCalendar() {
         {dates.map(date => {
           const booking = bookingBySlot.get(key(date, time))
           const pending = pendingBySlot.get(key(date, time)) || []
-          const open = canRequest(state, date, time)
+          const open = canRequestIndividual(state, date, time) ||
+            (bands.length > 0 && canRequestHolidayBand(state, date, time))
           const mine = booking?.booking_type === 'individual' && Number(booking.user_id) === Number(user.id)
           const holder = booking?.booked_for || booking?.band_name || 'Booked'
           const kind = booking ? mine ? 'mine' : booking.booking_type === 'band' ? 'band' : 'booked' :
@@ -123,10 +134,23 @@ export default function BookingCalendar() {
         <p>{selectedPending.length} pending request{selectedPending.length === 1 ? '' : 's'}. Requests do not hold this slot.</p>
         <ul>{selectedPending.map((item, index) => <li key={index}>{item.requester_name}</li>)}</ul>
       </div>}
-      {selectedRequest && <p>Your request is pending.</p>}
+      {ownPending.length > 0 && <p>Your pending request{ownPending.length === 1 ? '' : 's'}: {ownPending.map(item =>
+        item.band_name || 'Individual').join(', ')}.</p>}
       {eligible && <button disabled={busy} onClick={() => act('/individual-booking-requests',
         { slot_date: selected.date, slot_time: selected.time })}>Request slot</button>}
-      {selectedRequest && <button disabled={busy} onClick={() => act(`/booking-requests/${selectedRequest.id}/withdraw`)}>Withdraw request</button>}
+      {state?.mode === 'holiday' && bands.length > 0 && !selectedBooking &&
+        <div><label>Request for band{' '}<select value={selectedBandId}
+          onChange={event => setSelectedBandId(event.target.value)}>
+          {bands.map(band => <option key={band.id} value={band.id}>{band.name}</option>)}
+        </select></label>{' '}
+        {bandEligible && <button disabled={busy} onClick={() => act('/holiday-booking-requests',
+          { band_id: Number(selectedBandId), slot_date: selected.date, slot_time: selected.time })}>
+          Request for band
+        </button>}</div>}
+      {ownPending.map(item => <button key={item.id} disabled={busy}
+        onClick={() => act(`/booking-requests/${item.id}/withdraw`)}>
+        Withdraw {item.band_name || 'individual'} request
+      </button>)}
       {selectedBooking?.booking_type === 'individual' && Number(selectedBooking.user_id) === Number(user.id) && user.role !== 'admin' &&
         <button disabled={busy} onClick={() => { if (window.confirm('Cancel this booking?')) act(`/bookings/${selectedBooking.id}/cancel`) }}>Cancel booking</button>}
       {selectedBooking && user.role === 'admin' &&
@@ -136,11 +160,12 @@ export default function BookingCalendar() {
         }}>Cancel booking as admin</button>}
       {selectedBooking?.booking_type === 'band' && ownBandIds.has(Number(selectedBooking.band_id)) &&
         <button disabled={busy} onClick={() => { if (window.confirm('Release this band slot?')) act(`/bookings/${selectedBooking.id}/release`) }}>Release slot</button>}
-      {!eligible && !selectedBooking && !selectedRequest && <p>This slot is not open for a new request.</p>}
+      {!eligible && !bandEligible && !selectedBooking && ownPending.length === 0 &&
+        <p>This slot is not open for a new request.</p>}
     </div>}
     <h3>My requests</h3>
     {requests.length ? <ul className="booking-request-list">{requests.map(request =>
-      <li key={request.id}><strong>{request.slot_date} {request.slot_time}</strong> · {request.status.replaceAll('_', ' ')}
+      <li key={request.id}><strong>{request.slot_date} {request.slot_time}</strong> · {request.band_name || 'Individual'} · {request.status.replaceAll('_', ' ')}
         {request.decision_reason && <span> · {request.decision_reason}</span>}
         {request.status === 'pending' && Date.parse(`${request.slot_date}T${request.slot_time}:00+08:00`) > Date.now() &&
           <button disabled={busy} onClick={() => act(`/booking-requests/${request.id}/withdraw`)}>Withdraw</button>}

@@ -4,6 +4,7 @@ import AdminApprovals from './AdminApprovals'
 import AdminAccounts from './AdminAccounts'
 import AdminBandCycle from './AdminBandCycle'
 import AdminBookingRequests from './AdminBookingRequests'
+import AdminHolidayWeeks from './AdminHolidayWeeks'
 import BandBidding from './BandBidding'
 import WeekCalendar from './WeekCalendar'
 
@@ -58,7 +59,7 @@ function Content() {
       <p>Signed in as {user.display_name} ({user.role}).</p>
       <WeekCalendar />
       <BandBidding />
-      {user.role === 'admin' && <><AdminBookingRequests /><AdminBandCycle /><AdminApprovals /><AdminAccounts /></>}
+      {user.role === 'admin' && <><AdminBookingRequests /><AdminHolidayWeeks /><AdminBandCycle /><AdminApprovals /><AdminAccounts /></>}
     </>}
     {!loading && user && <p><button onClick={logout} style={{ ...button, background: '#4d5966' }}>Log out</button></p>}
   </main>

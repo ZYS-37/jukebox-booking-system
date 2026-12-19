@@ -1,13 +1,19 @@
 const express = require('express')
 const { sameOrigin, requireApproved, requireAdmin } = require('../auth/guards')
 const { dispatchOutbox } = require('../outboxWorker')
-const { BookingError, submitIndividual, listMine, listPending, withdraw, decide, changeBooking } = require('./service')
+const { BookingError, submitIndividual, submitHolidayBand, listMine, listPending, withdraw, decide, changeBooking } = require('./service')
 const router = express.Router()
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 const dispatch = () => dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
 router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
 router.post('/individual-booking-requests', sameOrigin, requireApproved, route(async (req, res) => {
   const result = await submitIndividual({ actorId: req.actor.id, slotDate: req.body?.slot_date, slotTime: req.body?.slot_time })
+  await dispatch()
+  res.status(201).json(result)
+}))
+router.post('/holiday-booking-requests', sameOrigin, requireApproved, route(async (req, res) => {
+  const result = await submitHolidayBand({ actorId: req.actor.id, bandId: req.body?.band_id,
+    slotDate: req.body?.slot_date, slotTime: req.body?.slot_time })
   await dispatch()
   res.status(201).json(result)
 }))

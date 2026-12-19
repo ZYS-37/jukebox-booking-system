@@ -12,9 +12,16 @@ const weekOpen = row => row && ((row.mode === 'normal' && row.phase === 'individ
 async function lockSlot(client, date, time) {
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${date}:${time}`])
 }
-async function openWeek(client, date) {
-  const state = await client.query('SELECT mode, phase FROM booking_weeks WHERE target_week_monday = $1 FOR UPDATE', [mondayOf(date)])
-  if (!weekOpen(state.rows[0])) throw new BookingError('Individual requests are closed for this week.', 409)
+async function openWeek(client, date, { decision = false } = {}) {
+  const state = await client.query(
+    'SELECT mode, phase, released_at FROM booking_weeks WHERE target_week_monday = $1 FOR UPDATE',
+    [mondayOf(date)])
+  const week = state.rows[0]
+  if (!weekOpen(week) && !(decision && week?.mode === 'holiday' &&
+      week.phase === 'closed' && week.released_at)) {
+    throw new BookingError('Requests are closed for this week.', 409)
+  }
+  return week
 }
 async function actor(client, id, { admin = false } = {}) {
   const result = await client.query('SELECT id, role, status FROM users WHERE id = $1', [id])
@@ -43,7 +50,7 @@ async function submitIndividual({ actorId, slotDate, slotTime }) {
     if (start(slotDate, slotTime) - Date.now() < 72 * 3600000) throw new BookingError('Submit at least 72 hours before the slot.', 409)
     const occupied = await client.query("SELECT id FROM bookings WHERE slot_date = $1 AND slot_time = $2 AND status = 'confirmed'", [slotDate, slotTime])
     if (occupied.rows[0]) throw new BookingError('This slot is already booked.', 409)
-    const duplicate = await client.query("SELECT id FROM booking_requests WHERE requester_user_id = $1 AND slot_date = $2 AND slot_time = $3 AND status = 'pending'", [actorId, slotDate, slotTime])
+    const duplicate = await client.query("SELECT id FROM booking_requests WHERE booking_type = 'individual' AND requester_user_id = $1 AND slot_date = $2 AND slot_time = $3 AND status = 'pending'", [actorId, slotDate, slotTime])
     if (duplicate.rows[0]) throw new BookingError('You already have a pending request for this slot.', 409)
     const result = await client.query("INSERT INTO booking_requests (booking_type, requester_user_id, slot_date, slot_time) VALUES ('individual', $1, $2, $3) RETURNING id", [actorId, slotDate, slotTime])
     const id = result.rows[0].id
@@ -53,20 +60,58 @@ async function submitIndividual({ actorId, slotDate, slotTime }) {
     return { requestId: String(id), status: 'pending' }
   })
 }
+async function submitHolidayBand({ actorId, bandId, slotDate, slotTime }) {
+  validateSlot(slotDate, slotTime)
+  if (!validId(bandId)) throw new BookingError('Choose a valid band.')
+  return withTransaction(async client => {
+    await lockSlot(client, slotDate, slotTime)
+    await actor(client, actorId)
+    const week = await openWeek(client, slotDate)
+    if (week.mode !== 'holiday' || week.phase !== 'holiday_released') {
+      throw new BookingError('Band holiday requests are closed for this week.', 409)
+    }
+    if (start(slotDate, slotTime) <= Date.now()) throw new BookingError('This slot has started.', 409)
+    const band = await client.query(`SELECT b.id FROM bands b
+      WHERE b.id = $1 AND b.leader_user_id = $2 AND b.is_active = TRUE FOR UPDATE`,
+      [bandId, actorId])
+    if (!band.rows[0]) throw new BookingError('Only the active band leader may request this slot.', 403)
+    const occupied = await client.query(
+      "SELECT id FROM bookings WHERE slot_date = $1 AND slot_time = $2 AND status = 'confirmed'",
+      [slotDate, slotTime])
+    if (occupied.rows[0]) throw new BookingError('This slot is already booked.', 409)
+    const duplicate = await client.query(`SELECT id FROM booking_requests
+      WHERE booking_type = 'band' AND band_id = $1 AND slot_date = $2 AND slot_time = $3
+        AND status = 'pending'`, [bandId, slotDate, slotTime])
+    if (duplicate.rows[0]) throw new BookingError('This band already has a pending request for this slot.', 409)
+    const result = await client.query(`INSERT INTO booking_requests
+      (booking_type, requester_user_id, band_id, slot_date, slot_time)
+      VALUES ('band', $1, $2, $3, $4) RETURNING id`,
+      [actorId, bandId, slotDate, slotTime])
+    const id = result.rows[0].id
+    await event(client, id, 'pending', slotDate, slotTime)
+    await appendOutboxEvent(client, { type: 'booking_request.admin_prompt', aggregateId: id,
+      deduplicationKey: `booking-request-admin:${id}`, payload: { requestId: String(id) } })
+    return { requestId: String(id), status: 'pending' }
+  })
+}
 async function listMine(actorId, week) {
   if (!isMonday(week)) throw new BookingError('Choose a valid Monday.')
-  const result = await pool.query(`SELECT id, slot_date::text AS slot_date, left(slot_time::text, 5) AS slot_time,
-    status, booking_id, decision_reason, created_at, decided_at FROM booking_requests
-    WHERE requester_user_id = $1 AND slot_date BETWEEN $2::date AND $2::date + 6
+  const result = await pool.query(`SELECT r.id, r.booking_type, r.band_id, b.name AS band_name,
+    r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
+    r.status, r.booking_id, r.decision_reason, r.created_at, r.decided_at
+    FROM booking_requests r LEFT JOIN bands b ON b.id = r.band_id
+    WHERE r.requester_user_id = $1 AND r.slot_date BETWEEN $2::date AND $2::date + 6
     ORDER BY slot_date, slot_time, created_at DESC`, [actorId, week])
   return result.rows
 }
 async function listPending(week) {
   if (week && !isMonday(week)) throw new BookingError('Choose a valid Monday.')
-  const result = await pool.query(`SELECT r.id, r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
+  const result = await pool.query(`SELECT r.id, r.booking_type, b.name AS band_name,
+    r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
     r.requester_user_id, u.display_name, u.telegram_username, u.telegram_user_id, r.created_at
     FROM booking_requests r JOIN users u ON u.id = r.requester_user_id
-    WHERE r.booking_type = 'individual' AND r.status = 'pending'
+    LEFT JOIN bands b ON b.id = r.band_id
+    WHERE r.status = 'pending'
     AND (r.slot_date + r.slot_time) AT TIME ZONE 'Asia/Singapore' > NOW()
     AND ($1::date IS NULL OR r.slot_date BETWEEN $1::date AND $1::date + 6)
     ORDER BY r.slot_date, r.slot_time, r.created_at, r.id`, [week || null])
@@ -100,7 +145,7 @@ async function decide({ requestId, actorId, action, reason, botTokenHash = null 
     await lockSlot(client, date, time)
     await actor(client, actorId, { admin: true })
     const r = (await client.query('SELECT * FROM booking_requests WHERE id = $1 FOR UPDATE', [requestId])).rows[0]
-    if (r.booking_type !== 'individual') throw new BookingError('Individual request not found.', 404)
+    if (!['individual', 'band'].includes(r.booking_type)) throw new BookingError('Request not found.', 404)
     if (r.status !== 'pending') return { requestId: String(requestId), status: r.status, bookingId: r.booking_id && String(r.booking_id), alreadyDecided: true }
     if (botTokenHash) {
       const token = await client.query(`SELECT id FROM bot_action_tokens WHERE token_hash = $1 AND subject_id = $2
@@ -110,17 +155,27 @@ async function decide({ requestId, actorId, action, reason, botTokenHash = null 
       await client.query('UPDATE bot_action_tokens SET consumed_at = NOW() WHERE id = $1', [token.rows[0].id])
     }
     if (start(date, time) <= Date.now()) throw new BookingError('This slot has started.', 409)
-    await openWeek(client, date)
+    const week = await openWeek(client, date, { decision: true })
     if (action === 'reject') {
       await client.query("UPDATE booking_requests SET status = 'rejected', decided_by = $2, decision_reason = $3, decided_at = NOW() WHERE id = $1",
         [requestId, actorId, cleanReason || 'Rejected by admin'])
       await event(client, requestId, 'rejected', date, time)
       return { requestId: String(requestId), status: 'rejected' }
     }
+    if (r.booking_type === 'band') {
+      if (week.mode !== 'holiday') throw new BookingError('Band requests require a holiday week.', 409)
+      const band = await client.query(`SELECT b.id FROM bands b JOIN users u ON u.id = b.leader_user_id
+        WHERE b.id = $1 AND b.leader_user_id = $2 AND b.is_active = TRUE
+          AND u.status = 'approved' FOR UPDATE OF b`, [r.band_id, r.requester_user_id])
+      if (!band.rows[0]) throw new BookingError('The band or its leader is no longer eligible.', 409)
+    }
     const occupied = await client.query("SELECT id FROM bookings WHERE slot_date = $1 AND slot_time = $2 AND status = 'confirmed'", [date, time])
     if (occupied.rows[0]) throw new BookingError('This slot is already booked.', 409)
-    const booking = await client.query("INSERT INTO bookings (booking_type, user_id, slot_date, slot_time) VALUES ('individual', $1, $2, $3) RETURNING id",
-      [r.requester_user_id, date, time])
+    const booking = r.booking_type === 'band'
+      ? await client.query(`INSERT INTO bookings (booking_type, band_id, slot_date, slot_time)
+          VALUES ('band', $1, $2, $3) RETURNING id`, [r.band_id, date, time])
+      : await client.query(`INSERT INTO bookings (booking_type, user_id, slot_date, slot_time)
+          VALUES ('individual', $1, $2, $3) RETURNING id`, [r.requester_user_id, date, time])
     const bookingId = booking.rows[0].id
     await client.query("UPDATE booking_requests SET status = 'approved', decided_by = $2, decision_reason = $3, booking_id = $4, decided_at = NOW() WHERE id = $1",
       [requestId, actorId, cleanReason || null, bookingId])
@@ -198,4 +253,4 @@ async function changeBooking({ bookingId, actorId, action, reason }) {
       ...(action === 'release' ? { alreadyReleased: false } : {}) }
   })
 }
-module.exports = { BookingError, submitIndividual, listMine, listPending, withdraw, decide, expirePending, changeBooking }
+module.exports = { BookingError, submitIndividual, submitHolidayBand, listMine, listPending, withdraw, decide, expirePending, changeBooking }

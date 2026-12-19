@@ -32,7 +32,7 @@ export default function AdminBookingRequests() {
     finally { setBusy(false) }
   }
   return <section style={{ marginTop: 32 }} aria-labelledby="admin-booking-requests-title">
-    <h2 id="admin-booking-requests-title">Individual request queue</h2>
+    <h2 id="admin-booking-requests-title">Booking request queue</h2>
     <p>Competing requests share a slot. Approving one makes the others unavailable.</p>
     <button onClick={refresh}>Refresh queue</button>
     {error && <p role="alert">{error}</p>}
@@ -43,7 +43,8 @@ export default function AdminBookingRequests() {
       <h3 style={{ marginTop: 0 }}>{slot} Singapore time · {entries.length} request{entries.length === 1 ? '' : 's'}</h3>
       {entries.map(request => <div key={request.id}
         style={{ borderTop: '1px solid #d5dfe9', padding: '10px 0', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ flex: '1 1 180px' }}><strong>{request.display_name}</strong><br />
+        <div style={{ flex: '1 1 180px' }}><strong>{request.display_name}</strong>
+          {request.band_name && <> for <strong>{request.band_name}</strong></>}<br />
           <small>{request.telegram_username ? `@${request.telegram_username}` : `Telegram ID ${request.telegram_user_id}`} · request #{request.id}</small>
         </div>
         <input aria-label={`Reason for request ${request.id}`} placeholder="Reason for rejection"

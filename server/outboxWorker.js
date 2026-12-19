@@ -179,7 +179,8 @@ async function fanOutBandRelease(event) {
 
 async function deliver(event) {
   const p = event.payload
-  if (['week.bidding_opened', 'week.bidding_closed', 'band.bids_saved', 'slot.availability_changed'].includes(event.event_type)) return
+  if (['week.bidding_opened', 'week.bidding_closed', 'week.holiday_released',
+    'week.holiday_closed', 'band.bids_saved', 'slot.availability_changed'].includes(event.event_type)) return
   if (event.event_type === 'user.approval_requested') return fanOutRequest(event)
   if (event.event_type === 'user.approval_decided') return fanOutDecision(event)
   if (event.event_type === 'user.account_status_changed') return fanOutAccountStatus(event)
@@ -194,14 +195,16 @@ async function deliver(event) {
   if (event.event_type === 'week.handoff') return fanOutWeekHandoff(event)
   if (event.event_type === 'booking.released') return fanOutBandRelease(event)
   if (event.event_type === 'telegram.booking_request_prompt') {
-    const result = await pool.query(`SELECT r.status, r.slot_date::text AS slot_date,
-      left(r.slot_time::text, 5) AS slot_time, u.display_name FROM booking_requests r
-      JOIN users u ON u.id = r.requester_user_id WHERE r.id = $1`, [p.requestId])
+    const result = await pool.query(`SELECT r.status, r.booking_type,
+      r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
+      u.display_name, b.name AS band_name FROM booking_requests r
+      JOIN users u ON u.id = r.requester_user_id
+      LEFT JOIN bands b ON b.id = r.band_id WHERE r.id = $1`, [p.requestId])
     const request = result.rows[0]
     if (request?.status !== 'pending') return
     await telegramCall('sendMessage', {
       chat_id: p.chatId,
-      text: `Individual slot request #${p.requestId}\n${request.display_name}\n${request.slot_date} ${request.slot_time} Singapore time.`,
+      text: `${request.booking_type === 'band' ? 'Holiday band' : 'Individual'} slot request #${p.requestId}\n${request.display_name}${request.band_name ? ` for ${request.band_name}` : ''}\n${request.slot_date} ${request.slot_time} Singapore time.`,
       reply_markup: await makeBookingRequestButtons(p.requestId)
     })
     return

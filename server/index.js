@@ -8,6 +8,7 @@ const telegramWebhook = require('./telegramWebhook')
 const { dispatchOutbox } = require('./outboxWorker')
 const biddingRoutes = require('./bidding/routes')
 const bookingRoutes = require('./booking/routes')
+const holidayRoutes = require('./holiday/routes')
 const { expirePending } = require('./booking/service')
 
 const app = express()
@@ -39,6 +40,7 @@ app.use('/api/admin', approvalRoutes)
 app.use('/api/telegram', telegramWebhook)
 app.use('/api', biddingRoutes)
 app.use('/api', bookingRoutes)
+app.use('/api', holidayRoutes)
 
 app.get('/api/internal/outbox', async (req, res, next) => {
   if (!process.env.CRON_SECRET || req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {

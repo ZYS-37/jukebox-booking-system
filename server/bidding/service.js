@@ -240,11 +240,13 @@ async function listBookings(week) {
   )
   const pending = await pool.query(
     `SELECT r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
-            CASE WHEN u.telegram_username IS NOT NULL AND u.telegram_username <> ''
+            CASE WHEN r.booking_type = 'band' THEN b.name
+                 WHEN u.telegram_username IS NOT NULL AND u.telegram_username <> ''
                    THEN '@' || u.telegram_username
                  ELSE u.display_name END AS requester_name
      FROM booking_requests r JOIN users u ON u.id = r.requester_user_id
-     WHERE r.booking_type = 'individual' AND r.status = 'pending'
+     LEFT JOIN bands b ON b.id = r.band_id
+     WHERE r.status = 'pending'
        AND r.slot_date BETWEEN $1::date AND ($1::date + 6)
        AND (r.slot_date + r.slot_time) AT TIME ZONE 'Asia/Singapore' > NOW()
      ORDER BY r.slot_date, r.slot_time, r.created_at, r.id`, [week]
