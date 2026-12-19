@@ -5,6 +5,7 @@ const request = require('supertest')
 const app = require('../index')
 const { pool } = require('../db')
 const { expirePending } = require('../booking/service')
+const { makeBookingRequestButtons } = require('../telegramApi')
 const { addDays } = require('../bidding/dates')
 const { requireUatEnvironment } = require('./uatGuard')
 
@@ -117,6 +118,32 @@ async function run() {
       AND slot_date BETWEEN $1::date AND $1::date + 6 LIMIT 1`, [week])).rows[0]
     assert.ok(releasedBandSlot)
     assert.equal((await post('/api/individual-booking-requests', first, releasedBandSlot)).status, 201)
+    const botSlot = { slot_date: date, slot_time: '15:00' }
+    const botRequest = await post('/api/individual-booking-requests', third, botSlot)
+    assert.equal(botRequest.status, 201)
+    const buttons = await makeBookingRequestButtons(botRequest.body.requestId)
+    const callbackData = buttons.inline_keyboard[0][0].callback_data
+    process.env.TELEGRAM_WEBHOOK_SECRET = 'ci-booking-webhook-secret'
+    const originalFetch = global.fetch
+    global.fetch = async () => ({ ok: true, json: async () => ({ ok: true, result: {} }) })
+    try {
+      const denied = await request(app).post('/api/telegram/webhook')
+        .set('X-Telegram-Bot-Api-Secret-Token', process.env.TELEGRAM_WEBHOOK_SECRET)
+        .send({ callback_query: { id: 'non-admin-booking', from: {
+          id: Number(process.env.UAT_RESIDENT_1_TELEGRAM_ID) }, data: callbackData } })
+      assert.equal(denied.status, 200)
+      assert.equal((await pool.query('SELECT status FROM booking_requests WHERE id = $1',
+        [botRequest.body.requestId])).rows[0].status, 'pending')
+      const approvedByBot = await request(app).post('/api/telegram/webhook')
+        .set('X-Telegram-Bot-Api-Secret-Token', process.env.TELEGRAM_WEBHOOK_SECRET)
+        .send({ callback_query: { id: 'admin-booking', from: {
+          id: Number(process.env.UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID) }, data: callbackData } })
+      assert.equal(approvedByBot.status, 200)
+    } finally { global.fetch = originalFetch }
+    assert.equal((await pool.query('SELECT status FROM booking_requests WHERE id = $1',
+      [botRequest.body.requestId])).rows[0].status, 'approved')
+    assert.equal((await post(`/api/admin/booking-requests/${botRequest.body.requestId}/decision`,
+      admin, { action: 'approve' })).body.alreadyDecided, true)
     const oldDate = addDays(week, -21)
     const expired = await pool.query(`INSERT INTO booking_requests
       (booking_type, requester_user_id, slot_date, slot_time)
