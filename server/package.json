@@ -13,6 +13,7 @@
     "db:verify-outbox": "node scripts/verifyOutbox.js",
     "db:bootstrap-admin": "node scripts/bootstrapAdmin.js",
     "db:seed-uat": "node scripts/seedUat.js",
+    "db:verify-uat-seed": "node scripts/verifyUatSeed.js",
     "bot:inspect-uat": "node scripts/inspectUatBot.js"
   },
   "keywords": [],

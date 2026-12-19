@@ -1,0 +1,65 @@
+name: Slice 0 foundation
+
+on:
+  push:
+    branches: [uat/telegram-slice-0]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      APP_ENV: uat
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      DB_SSL: 'false'
+      UAT_BOOTSTRAP_ADMIN_TELEGRAM_ID: '900000001'
+      UAT_LEADER_1_TELEGRAM_ID: '900000002'
+      UAT_LEADER_2_TELEGRAM_ID: '900000003'
+      UAT_RESIDENT_1_TELEGRAM_ID: '900000004'
+      UAT_RESIDENT_2_TELEGRAM_ID: '900000005'
+      UAT_UNCERTIFIED_TELEGRAM_ID: '900000006'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install server dependencies
+        run: npm --prefix server ci
+      - name: Install client dependencies
+        run: npm --prefix client ci
+      - name: Choose a future test week
+        run: echo "UAT_TARGET_WEEK_MONDAY=$(date -u -d 'next monday' +%F)" >> "$GITHUB_ENV"
+      - name: Install and verify fresh schema
+        run: |
+          npm --prefix server run db:install-schema
+          npm --prefix server run db:check-schema
+          npm --prefix server run db:verify-constraints
+          npm --prefix server run db:verify-outbox
+      - name: Verify repeatable admin and representative seed
+        run: |
+          npm --prefix server run db:bootstrap-admin
+          npm --prefix server run db:bootstrap-admin
+          npm --prefix server run db:seed-uat
+          npm --prefix server run db:seed-uat
+          npm --prefix server run db:verify-uat-seed
+      - name: Run server tests
+        run: npm --prefix server test
+      - name: Build frontend
+        run: npm --prefix client run build

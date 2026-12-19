@@ -1,16 +1,16 @@
 # UAT operations
 
-**Status:** Neon UAT schema v1 installed and verified. UAT Telegram bot and first admin identity are ready. Public API health checks pass; frontend deployment remains pending.
+**Status:** Neon UAT schema v1 installed and verified. UAT Telegram bot and first admin identity are ready. Public API and frontend health checks pass, and the Main Mini App opens in Telegram. Representative tester seeding and the first CI run remain pending.
 
 ## Resource inventory
 
 | Resource | Value | Status |
 | --- | --- | --- |
-| Frontend URL | To be assigned | Pending |
+| Frontend URL | `https://rvrc-mr-booking-system-uat-frontend.vercel.app` | HTTP 200; API rewrite and deep link passed |
 | API URL | `https://jukebox-booking-system-pq8b.vercel.app` | `/api/ping` and `/api/ready` passed |
 | Telegram UAT bot username | `@RVRCMRBookingUATBot` | Created; token stored only in ignored local env |
 | First UAT admin Telegram ID | `355977029` | Approved and private chat verified |
-| Main Mini App URL | Same as frontend URL | Pending |
+| Main Mini App URL | Same as frontend URL | Set in BotFather; launch confirmed by the first admin |
 | Telegram Login allowed origin and callback | To be assigned in BotFather | Pending |
 | PostgreSQL project | Neon `neondb`; direct endpoint configured locally | Schema v1 ready |
 | Google Calendar | New isolated UAT calendar | Pending for Slice 6 |
@@ -48,6 +48,8 @@ Store credentials in each provider's secret store or a local ignored `.env` file
 
 The bootstrap is idempotent and only operates when `APP_ENV=uat` and `DATABASE_URL` are set. The seed script requires five distinct test Telegram IDs plus the admin ID, and a valid future Monday in `UAT_TARGET_WEEK_MONDAY`.
 
+The `.github/workflows/slice-0.yml` check installs the schema into a disposable PostgreSQL service, reruns bootstrap and seed using synthetic IDs, checks the seeded row counts, runs the server tests, and builds React. These synthetic IDs exist only inside CI; use real tester IDs for interactive UAT.
+
 ## Health and route checks
 
 - `GET /api/ping` verifies the process.
@@ -84,8 +86,9 @@ Fill this in after external UAT resources are available:
 | Legacy routes unavailable | Local API and public `/api/auth/login` returned 404 |
 | React production build | Passed locally |
 | Server automated tests | 8 passed locally |
-| Frontend opens in browser and Telegram | Pending |
-| Git revision and deployment ID | Pending |
+| CI fresh install and repeatable synthetic seed | Workflow added; first GitHub Actions run pending |
+| Frontend opens in browser and Telegram | Public page and deep link returned HTTP 200; first admin confirmed Telegram launch |
+| Git revision and deployment ID | Frontend/API code at `3b86bd5`; deployment ID not recorded |
 
 ## Recovery notes
 
