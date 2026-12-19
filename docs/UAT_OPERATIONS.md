@@ -1,13 +1,13 @@
 # UAT operations
 
-**Status:** Neon UAT schema v1 installed and verified. Telegram bot, test identities, and public deployment remain pending.
+**Status:** Neon UAT schema v1 installed and verified. UAT Telegram bot and first admin identity are ready. Public API health checks pass; frontend deployment remains pending.
 
 ## Resource inventory
 
 | Resource | Value | Status |
 | --- | --- | --- |
 | Frontend URL | To be assigned | Pending |
-| API URL | To be assigned | Pending |
+| API URL | `https://jukebox-booking-system-pq8b.vercel.app` | `/api/ping` and `/api/ready` passed |
 | Telegram UAT bot username | `@RVRCMRBookingUATBot` | Created; token stored only in ignored local env |
 | First UAT admin Telegram ID | `355977029` | Approved and private chat verified |
 | Main Mini App URL | Same as frontend URL | Pending |
@@ -61,7 +61,7 @@ For local development, the React dev server proxies `/api/*` to `http://localhos
 
 Keep the live Vercel project on `main`. Publish only the isolated `uat/telegram-slice-0` branch; Vercel treats other branches as Preview on the live project. Create separate UAT projects for the `server` and `client` directories. [Vercel monorepos](https://vercel.com/docs/monorepos), [Git branch tracking](https://vercel.com/docs/git#production-branch).
 
-1. Create the **API** Vercel project from this repository with Root Directory `server`. If Vercel requires an initial deployment from `main`, leave UAT secrets unset for that initial deployment. Immediately open **Settings → Environments → Production → Branch Tracking**, change it to `uat/telegram-slice-0`, and save. Set these Production environment variables: `APP_ENV=uat`, `DATABASE_URL` (Neon's **pooled** URL with `sslmode=verify-full`), `DB_SSL=true`, `DB_SSL_REJECT_UNAUTHORIZED=true`, and `DB_POOL_MAX=1`. Keep values out of Git. The bot token is not needed by the health-only Slice 0 API. Create a deployment from Git reference `uat/telegram-slice-0` after the settings are saved. [Express on Vercel](https://vercel.com/docs/frameworks/backend/express), [deploy from Git reference](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference).
+1. Create the **API** Vercel project from this repository with Root Directory `server`. If Vercel requires an initial deployment from `main`, leave UAT secrets unset for that initial deployment. Immediately open **Settings → Environments → Production → Branch Tracking**, change it to `uat/telegram-slice-0`, and save. In **Settings → Functions → Function Regions**, choose Singapore (`sin1`) so the API runs near the Neon database in Singapore. Set these Production environment variables: `APP_ENV=uat`, `DATABASE_URL` (Neon's **pooled** URL with `sslmode=verify-full`), `DB_SSL=true`, `DB_SSL_REJECT_UNAUTHORIZED=true`, and `DB_POOL_MAX=1`. Keep values out of Git. The bot token is not needed by the health-only Slice 0 API. Create a deployment from Git reference `uat/telegram-slice-0` after the settings are saved. [Express on Vercel](https://vercel.com/docs/frameworks/backend/express), [Vercel function regions](https://vercel.com/docs/functions/configuring-functions/region), [deploy from Git reference](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference).
 2. Record the API's assigned `https://...vercel.app` URL. Verify `/api/ping` and `/api/ready` there; readiness must report schema version 1.
 3. Add an `/api/:path*` rewrite in `client/vercel.json` to `https://<UAT-API-HOST>/api/:path*`, before the existing SPA catch-all. Commit and push that change on the same UAT branch. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites).
 4. Create the **frontend** Vercel project from the same repository with Root Directory `client`. Set Production Branch Tracking to `uat/telegram-slice-0` after its initial import, then deploy that Git reference. Build with `npm run build`, output directory `build`. Record its assigned public URL and verify its page reports **API and database ready**, including when opened at a deep path.
@@ -76,12 +76,12 @@ Fill this in after external UAT resources are available:
 | Schema installed and checked | Passed on Neon: version 1, 18 tables |
 | Duplicate Telegram ID rejected | Passed on Neon in rollback-only check |
 | Second confirmed booking for one slot rejected | Passed on Neon in rollback-only check |
-| Admin bootstrap rerun idempotent | Pending |
+| Admin bootstrap rerun idempotent | Passed on Neon; first admin remains approved |
 | Seed rerun idempotent | Pending |
 | Transaction and outbox rollback test | Passed on Neon; verification rows removed |
 | Local `/api/ping` and `/api/ready` | 200; readiness reported schema version 1 |
-| Public `/api/ping` and `/api/ready` | Pending deployment |
-| Legacy routes unavailable | Local API returned 404; public check pending |
+| Public `/api/ping` and `/api/ready` | HTTP 200; `{"ok":true}` and `{"ready":true,"schema_version":1}` |
+| Legacy routes unavailable | Local API and public `/api/auth/login` returned 404 |
 | React production build | Passed locally |
 | Server automated tests | 8 passed locally |
 | Frontend opens in browser and Telegram | Pending |
