@@ -110,6 +110,8 @@ The trusted roster lookup uses the applicant's last-seen Telegram `@username`. T
 
 No bot token, database URL, webhook secret, or scheduler secret belongs in this document or chat. [Telegram webhook setup](https://core.telegram.org/bots/api#setwebhook), [Vercel Schedules](https://vercel.com/docs/schedules).
 
+Slice 2 deployment evidence: commit `7e3e666` passed the disposable PostgreSQL GitHub Actions run, including web and Telegram approval decisions, audit records, and non-admin callback rejection. The public API returned 403 for an unsigned webhook request and for the internal outbox route without its bearer secret. Telegram accepted the webhook URL and reported no delivery error after processing queued updates. A protected outbox run delivered the approval request and admin prompt. The first admin checked the applicant's handle against the trusted roster and approved with MR certification through Telegram. A read-only Neon check found one `approved` request, an `approved` and certified account, two audit entries with `telegram` as source and the deciding admin as actor, and all five related outbox events marked `delivered`.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.
