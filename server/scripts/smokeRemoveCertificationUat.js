@@ -11,12 +11,12 @@ async function run() {
   try {
     await pool.query('ALTER TABLE users ADD COLUMN is_mr_certified BOOLEAN NOT NULL DEFAULT FALSE')
     await pool.query(`INSERT INTO users (telegram_user_id, display_name, status)
-      VALUES (900000099, 'Legacy approved member', 'approved')`)
+      VALUES (900000095, 'Legacy approved member', 'approved')`)
     assert.equal((await removeCertification()).removed, true)
     assert.equal((await removeCertification()).removed, false)
     await checkSchema()
     const member = await pool.query(
-      'SELECT status FROM users WHERE telegram_user_id = 900000099')
+      'SELECT status FROM users WHERE telegram_user_id = 900000095')
     assert.equal(member.rows[0].status, 'approved')
     console.log('Legacy certification column removed; approved account preserved.')
   } finally { await pool.end() }
