@@ -126,6 +126,8 @@ The live UAT cycle for Monday 2026-12-28 used `UAT Admin Band` and `UAT Test Ban
 
 A leader can release their own future confirmed band slot from the calendar. The API locks the booking, records the actor and reason, frees the slot, and queues Telegram confirmation plus a slot-availability event. Slot availability notifications and individual request controls are added in Slice 4. Do not release either live UAT booking merely to test the button; CI verifies the release and idempotency paths against disposable PostgreSQL.
 
+Slice 3 closeout: commit `dd34c3f` passed the disposable PostgreSQL CI flow, including nonleader release rejection, leader release, and repeat-release idempotency. Both UAT Vercel projects deployed successfully. The two leaders refreshed the calendar and confirmed that the 09:00 and 11:00 bookings are visible and that each account sees **Release slot** only on its own band booking. Both live bookings remain `confirmed`. The earlier `UAT Tester Band` has no bids; `UAT Test Band 2` was the second band used in this cycle.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.
