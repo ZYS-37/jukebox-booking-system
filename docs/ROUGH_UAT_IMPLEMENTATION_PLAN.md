@@ -1,6 +1,6 @@
 # Rough UAT implementation plan
 
-**Status:** Slices 0–3 deployed and verified; Slice 4 planned, implementation paused for chat handoff
+**Status:** Slices 0–3 verified; Slice 4 implemented and deployed, guided live decision test pending
 **Updated:** 19 December 2026
 **Authority:** [Product Workflows and Architecture](PRODUCT_WORKFLOWS_AND_ARCHITECTURE.md) defines behavior. This plan defines an order of work and a testable UAT slice; it does not change the product rules.
 
@@ -44,7 +44,7 @@ Slices 3–5 can share UI components and booking services, but each gate should 
 
 ### Current handoff state
 
-- Continue on branch `uat/telegram-slice-0` in `jukebox-booking-system`. The last Slice 3 documentation commit was `075d933`; this handoff only changes this plan. Slice 4 code has **not** been changed yet. Check `git status` before starting.
+- Continue on branch `uat/telegram-slice-0` in `jukebox-booking-system`. Slice 4 implementation commit `170b0f5` is deployed. Check `git status` before further work.
 - The deployed UAT uses one React app as both the Telegram Mini App and website, with an Express API, Neon PostgreSQL, and `@RVRCMRBookingUATBot`. Frontend: `https://rvrc-mr-booking-system-uat-frontend.vercel.app/`; API: `https://jukebox-booking-system-pq8b.vercel.app/`. The frontend proxies `/api/*` to the API. The GitHub Actions workflow `.github/workflows/slice-0.yml` installs a disposable database, runs smoke checks, and builds the client.
 - Telegram Mini App and website OIDC login, roster approval by Telegram or web, and the normal band bidding/allocation cycle work in deployed UAT. The approved admin and tester have verified the same calendar from their own accounts. The UAT bot webhook and scheduled outbox dispatcher are active. Keep all tokens, database URLs, and secrets in ignored `server/.env` and hosting secrets; never copy them into docs or chat.
 - Live normal Week 0 is Monday `2026-12-28` through Sunday `2027-01-03`, phase `individual_open`. Allocation run #2 created two confirmed band bookings: `UAT Admin Band` on Monday 09:00 and `UAT Test Band 2` on Monday 11:00. Monday 13:00 was unallocated. Week 1 starting `2027-01-04` is in `band_bidding` with an open bidding window. Do not release or cancel those live band bookings as a test. The unused `UAT Tester Band` has no bids. A finalized normal allocation gives each band at most one slot, and that slot is confirmed without leader action.
@@ -52,6 +52,8 @@ Slices 3–5 can share UI components and booking services, but each gate should 
 - The old booking pages under `client/src/pages/Calendar.js` and `Individual.js` are **not mounted** in the UAT app and still contain old email, primary/extra, displacement, and local storage assumptions. Reuse their visual ideas and reusable `client/src/components/Slotgrid.jsx`, `calendarstyle.js`, and `UI.jsx`, adapted to the UAT API and session. Do not revive their old booking logic. The user explicitly wants the previous booking UI incorporated during Slice 4, starting with the week calendar and slot selection; keep it usable in Telegram's narrow WebView and on desktop.
 
 ### Slice 4 implementation handoff
+
+Implementation checkpoint (19 December 2026): request submission, own requests and withdrawal, admin queue and decisions, expiry worker, individual and admin cancellation, shared leader release, Telegram request buttons and status delivery, and the responsive slot grid are on the UAT branch. The disposable PostgreSQL CI run [50494244121](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50494244121) passed, including concurrent decision smoke checks and the client build. The frontend serves the new asset, both UAT `/api/ready` endpoints return 200, and the new request routes return 403 to unauthenticated callers. A guided live test with two certified accounts is still pending; do not approve or cancel live data without the user's review.
 
 Implement the normal-week individual journey before the holiday-week controls in Slice 5. The current `server/schema.sql` already includes `booking_requests`, `bookings`, `booking_events`, `bot_action_tokens`, `outbox_events`, the one-confirmed-booking-per-slot partial unique index, and the necessary request statuses. Check the deployed schema before adding a migration; do not reinstall the baseline on Neon.
 
