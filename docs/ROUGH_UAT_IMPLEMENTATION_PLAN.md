@@ -53,7 +53,7 @@ Slices 3–5 can share UI components and booking services, but each gate should 
 
 ### Slice 4 implementation handoff
 
-Eligibility update: every approved account, including admins, may request individual slots. There is no separate certification check or database field. Apply the guarded `npm --prefix server run db:remove-certification` migration to the existing UAT database after deploying the updated API; do not reinstall the baseline.
+Eligibility update: every approved account, including admins, may request individual slots. There is no separate certification check or database field. The guarded `npm --prefix server run db:remove-certification` migration has been applied to the existing UAT database; do not reinstall the baseline.
 
 Implementation checkpoint (19 December 2026): request submission, own requests and withdrawal, admin queue and decisions, expiry worker, individual and admin cancellation, shared leader release, Telegram request buttons and status delivery, and the responsive slot grid are on the UAT branch. The disposable PostgreSQL CI run [50494244121](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50494244121) passed, including concurrent decision smoke checks and the client build. The frontend serves the new asset, both UAT `/api/ready` endpoints return 200, and the new request routes return 403 to unauthenticated callers. A guided live test with two approved accounts is still pending; do not approve or cancel live data without the user's review.
 
