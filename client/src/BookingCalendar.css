@@ -6,6 +6,9 @@
 .booking-calendar button:disabled { opacity: .55; cursor: default; }
 .booking-week-label select { max-width: 100%; padding: .45rem; border-radius: .5rem; }
 .booking-week-phase { color: #40516b; }
+.booking-legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin: .6rem 0; font-size: .8rem; }
+.booking-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.booking-legend-swatch { display: inline-block; width: .85rem; height: .85rem; border: 1px solid; border-radius: .2rem; }
 .booking-grid-scroll { overflow-x: auto; padding-bottom: .4rem; }
 .booking-grid { min-width: 600px; display: grid; grid-template-columns: 4rem repeat(7, minmax(0, 1fr)); gap: .25rem; }
 .booking-grid-corner, .booking-grid-day { padding: .35rem; font-weight: 700; text-align: center; }

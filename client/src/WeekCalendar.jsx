@@ -99,6 +99,13 @@ export default function BookingCalendar() {
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {state && <p className="booking-week-phase">Week status: {state.phase.replaceAll('_', ' ')}. Times are Singapore time.</p>}
+    {week && <div className="booking-legend" aria-label="Slot status legend">
+      <span><i className="booking-legend-swatch booking-slot-available" />Available</span>
+      <span><i className="booking-legend-swatch booking-slot-pending" />Requested</span>
+      <span><i className="booking-legend-swatch booking-slot-mine" />My booking</span>
+      <span><i className="booking-legend-swatch booking-slot-band" />Band booking</span>
+      <span><i className="booking-legend-swatch booking-slot-booked" />Other booking / closed</span>
+    </div>}
     {week && <div className="booking-grid-scroll"><div className="booking-grid" role="grid" aria-label={`Practice slots for week of ${week}`}>
       <div className="booking-grid-corner" />
       {dates.map((date, i) => <div className="booking-grid-day" key={date}>{DAYS[i]}<small>{date.slice(5)}</small></div>)}

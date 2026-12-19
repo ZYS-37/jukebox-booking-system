@@ -134,6 +134,12 @@ A leader can release their own future confirmed band slot from the calendar. The
 
 Slice 3 closeout: commit `dd34c3f` passed the disposable PostgreSQL CI flow, including nonleader release rejection, leader release, and repeat-release idempotency. Both UAT Vercel projects deployed successfully. The two leaders refreshed the calendar and confirmed that the 09:00 and 11:00 bookings are visible and that each account sees **Release slot** only on its own band booking. Both live bookings remain `confirmed`. The earlier `UAT Tester Band` has no bids; `UAT Test Band 2` was the second band used in this cycle.
 
+## Slice 4 and 5 booking requests
+
+The live Slice 4 check used two approved accounts requesting the same unallocated Thursday `2026-12-31` 11:00 Singapore time slot. The user approved request #4 on the web. Read-only database checks found request #4 `approved`, request #3 `unavailable`, and one confirmed booking for that slot. The separate disposable PostgreSQL smoke exercised the Telegram admin decision callback. The shared schedule shows pending requester names and count, as well as confirmed booking holder names; long names truncate in the grid and remain visible in slot details.
+
+For Slice 5, an admin chooses one to twelve exact future Monday dates in **Holiday booking weeks** and releases them. The API rejects any selected week with normal bidding, allocation, or booking activity. A released holiday week accepts approved individual requests at least 72 hours before the slot and active band leader requests before slot start. Both are pending until an admin approves one in the shared queue or Telegram; approval makes competitors unavailable. Closing the week stops new requests and preserves confirmed bookings and pending admin decisions. The admin can reopen a closed holiday week by releasing it again. Review the exact live week dates before release because this changes the booking mode for those weeks. No live holiday week has been released yet. Disposable PostgreSQL CI run [50499748909](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50499748909) passed.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.
