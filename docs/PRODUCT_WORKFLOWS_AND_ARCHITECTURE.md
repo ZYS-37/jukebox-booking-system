@@ -658,8 +658,8 @@ PATCH /api/me/profile
 ```text
 GET  /api/admin/approval-requests
 POST /api/admin/approval-requests/:id/decision
-POST /api/admin/users/:id/suspend
-POST /api/admin/users/:id/restore
+GET  /api/admin/users?status=approved|suspended
+POST /api/admin/users/:id/status
 POST /api/admin/users/:id/certification
 ```
 

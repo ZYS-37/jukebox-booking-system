@@ -1,7 +1,7 @@
 const express = require('express')
 const { pool } = require('../db')
 const { sameOrigin, requireAdmin } = require('../auth/guards')
-const { ApprovalError, decideApproval } = require('./service')
+const { ApprovalError, decideApproval, changeAccountStatus } = require('./service')
 const { dispatchOutbox } = require('../outboxWorker')
 
 const router = express.Router()
@@ -23,6 +23,27 @@ router.post('/approval-requests/:id/decision', sameOrigin, requireAdmin, asyncRo
     requestId: req.params.id, actorUserId: req.actor.id, action: req.body?.action,
     source: 'web', rosterConfirmed: req.body?.roster_confirmed === true,
     reason: req.body?.reason
+  })
+  await dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
+  res.json(result)
+}))
+
+router.get('/users', requireAdmin, asyncRoute(async (req, res) => {
+  const status = req.query.status
+  if (!['approved', 'suspended'].includes(status)) {
+    return res.status(400).json({ error: 'Choose approved or suspended accounts.' })
+  }
+  const result = await pool.query(
+    `SELECT id, telegram_user_id, telegram_username, display_name, role, status, is_mr_certified
+     FROM users WHERE status = $1 ORDER BY display_name, id LIMIT 100`, [status]
+  )
+  res.json({ users: result.rows.map(row => ({ ...row, telegram_user_id: String(row.telegram_user_id) })) })
+}))
+
+router.post('/users/:id/status', sameOrigin, requireAdmin, asyncRoute(async (req, res) => {
+  const result = await changeAccountStatus({
+    userId: req.params.id, actorUserId: req.actor.id, action: req.body?.action,
+    source: 'web', reason: req.body?.reason
   })
   await dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
   res.json(result)

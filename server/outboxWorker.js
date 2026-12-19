@@ -73,10 +73,25 @@ async function fanOutDecision(event) {
   })
 }
 
+async function fanOutAccountStatus(event) {
+  const { userId, status } = event.payload
+  const result = await pool.query(
+    `SELECT telegram_private_chat_id FROM users WHERE id = $1`, [userId]
+  )
+  const chatId = result.rows[0]?.telegram_private_chat_id
+  if (!chatId) return
+  await withTransaction(client => appendOutboxEvent(client, {
+    type: 'telegram.account_status', aggregateId: userId,
+    deduplicationKey: `account-status-message:${event.id}`,
+    payload: { userId, status, chatId: String(chatId) }
+  }))
+}
+
 async function deliver(event) {
   const p = event.payload
   if (event.event_type === 'user.approval_requested') return fanOutRequest(event)
   if (event.event_type === 'user.approval_decided') return fanOutDecision(event)
+  if (event.event_type === 'user.account_status_changed') return fanOutAccountStatus(event)
   if (event.event_type === 'telegram.approval_prompt') {
     const result = await pool.query(
       `SELECT r.status, u.telegram_user_id, u.telegram_username, u.display_name
@@ -113,6 +128,15 @@ async function deliver(event) {
       text: p.status === 'approved'
         ? `Your Jukebox account is approved${p.certified ? ' and MR-certified' : ''}. Open the app to continue.`
         : 'Your Jukebox account request was declined. Contact an admin if you need help.'
+    })
+    return
+  }
+  if (event.event_type === 'telegram.account_status') {
+    await telegramCall('sendMessage', {
+      chat_id: p.chatId,
+      text: p.status === 'suspended'
+        ? 'Your Jukebox account has been suspended. Contact an admin if you need help.'
+        : 'Your Jukebox account has been restored. Log in to continue.'
     })
     return
   }

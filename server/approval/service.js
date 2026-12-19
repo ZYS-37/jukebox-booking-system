@@ -94,4 +94,51 @@ async function decideApproval({ requestId, actorUserId, action, source, rosterCo
   })
 }
 
-module.exports = { ApprovalError, decideApproval }
+async function changeAccountStatus({ userId, actorUserId, action, source, reason = null }) {
+  if (!/^[1-9]\d*$/.test(String(userId)) || !['suspend', 'restore'].includes(action) ||
+      !['web', 'telegram'].includes(source)) {
+    throw new ApprovalError('Invalid account status action.')
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 500) || null : null
+  return withTransaction(async client => {
+    const actor = await client.query(
+      `SELECT id FROM users WHERE id = $1 AND role = 'admin' AND status = 'approved' FOR UPDATE`,
+      [actorUserId]
+    )
+    if (!actor.rows[0]) throw new ApprovalError('Approved admin access required.', 403)
+    const target = await client.query(
+      `SELECT id, role, status FROM users WHERE id = $1 FOR UPDATE`, [userId]
+    )
+    if (!target.rows[0]) throw new ApprovalError('Account not found.', 404)
+    const user = target.rows[0]
+    const status = action === 'suspend' ? 'suspended' : 'approved'
+    if (user.status === status) return { userId: user.id, status, alreadyDecided: true }
+    if (user.status !== (action === 'suspend' ? 'approved' : 'suspended')) {
+      throw new ApprovalError('Account cannot make this status transition.', 409)
+    }
+    if (action === 'suspend' && user.role === 'admin' && String(user.id) === String(actorUserId)) {
+      const others = await client.query(
+        `SELECT id FROM users WHERE role = 'admin' AND status = 'approved' AND id <> $1
+         ORDER BY id FOR UPDATE`, [user.id]
+      )
+      if (!others.rows.length) throw new ApprovalError('Assign another active admin before suspending yourself.', 409)
+    }
+    await client.query('UPDATE users SET status = $1, updated_at = NOW() WHERE id = $2', [status, user.id])
+    if (action === 'suspend') {
+      await client.query('UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [user.id])
+    }
+    const audit = await client.query(
+      `INSERT INTO approval_events (user_id, actor_user_id, action, source, reason)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [user.id, actorUserId, action === 'suspend' ? 'suspended' : 'restored', source, cleanReason]
+    )
+    await appendOutboxEvent(client, {
+      type: 'user.account_status_changed', aggregateId: user.id,
+      deduplicationKey: `account-status:${audit.rows[0].id}`,
+      payload: { userId: user.id, status }
+    })
+    return { userId: user.id, status, alreadyDecided: false }
+  })
+}
+
+module.exports = { ApprovalError, decideApproval, changeAccountStatus }
