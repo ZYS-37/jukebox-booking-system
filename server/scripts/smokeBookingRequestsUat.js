@@ -65,6 +65,14 @@ async function run() {
     const b = await post('/api/individual-booking-requests', other, slot)
     assert.equal(b.status, 201, JSON.stringify(b.body))
     assert.equal((await post('/api/individual-booking-requests', first, slot)).status, 409)
+    const sharedBefore = await request(app).get(`/api/bookings?week=${week}`).set('Cookie', third)
+    assert.equal(sharedBefore.status, 200)
+    assert.deepEqual(
+      sharedBefore.body.pending_requests
+        .filter(item => item.slot_date === date && item.slot_time === '07:00')
+        .map(item => item.requester_name).sort(),
+      ['@ci_resident_one', '@ci_resident_two']
+    )
     const queue = await request(app).get('/api/admin/booking-requests').set('Cookie', admin)
     assert.equal(queue.status, 200)
     assert.equal(queue.body.requests.filter(item => item.slot_date === date && item.slot_time === '07:00').length, 2)
@@ -79,6 +87,11 @@ async function run() {
       (SELECT COUNT(*)::int FROM booking_requests WHERE slot_date = $1 AND slot_time = $2 AND status = 'unavailable') AS unavailable`,
       [date, '07:00'])
     assert.deepEqual(state.rows[0], { confirmed: 1, approved: 1, unavailable: 1 })
+    const sharedAfter = await request(app).get(`/api/bookings?week=${week}`).set('Cookie', third)
+    assert.equal(sharedAfter.body.pending_requests
+      .filter(item => item.slot_date === date && item.slot_time === '07:00').length, 0)
+    assert.match(sharedAfter.body.bookings.find(item => item.slot_date === date &&
+      item.slot_time === '07:00').booked_for, /^@ci_resident_(one|two)$/)
     const winner = decisions.find(item => item.body.status === 'approved')
     assert.equal((await post(`/api/admin/booking-requests/${winner.body.requestId}/decision`,
       admin, { action: 'approve' })).body.alreadyDecided, true)

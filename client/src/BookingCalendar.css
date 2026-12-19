@@ -12,7 +12,9 @@
 .booking-grid-day small { display: block; font-weight: 400; }
 .booking-grid-row { display: contents; }
 .booking-grid-time { align-self: center; text-align: right; padding-right: .3rem; font-size: .85rem; }
-.booking-slot { min-height: 3.2rem; border: 1px solid #b9c4d4; border-radius: .35rem; background: #fff; padding: .2rem; cursor: pointer; font-size: .74rem !important; line-height: 1.2; overflow-wrap: anywhere; }
+.booking-slot { min-width: 0; min-height: 3.2rem; border: 1px solid #b9c4d4; border-radius: .35rem; background: #fff; padding: .2rem; cursor: pointer; font-size: .74rem !important; line-height: 1.2; overflow: hidden; text-align: center; }
+.booking-slot-status { display: block; font-weight: 700; }
+.booking-slot-names { display: block; max-width: 100%; margin-top: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .booking-slot-available { background: #e3f5e8; border-color: #8ac69b; }
 .booking-slot-band { background: #f7dcea; border-color: #da9fbc; }
 .booking-slot-mine { background: #cce7f8; border-color: #438ab5; }

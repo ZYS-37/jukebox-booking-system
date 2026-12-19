@@ -16,6 +16,7 @@ export default function BookingCalendar() {
   const [weeks, setWeeks] = useState([])
   const [week, setWeek] = useState('')
   const [bookings, setBookings] = useState([])
+  const [pendingRequests, setPendingRequests] = useState([])
   const [requests, setRequests] = useState([])
   const [bands, setBands] = useState([])
   const [selected, setSelected] = useState(null)
@@ -37,6 +38,7 @@ export default function BookingCalendar() {
         apiFetch(`/bookings?week=${week}`), apiFetch(`/booking-requests/mine?week=${week}`)
       ])
       setBookings(slots.bookings)
+      setPendingRequests(slots.pending_requests || [])
       setRequests(mine.requests)
       setError('')
     } catch (problem) { setError(problem.message) }
@@ -58,10 +60,18 @@ export default function BookingCalendar() {
   const state = weeks.find(item => item.week === week)
   const dates = week ? Array.from({ length: 7 }, (_, i) => addDays(week, i)) : []
   const bookingBySlot = new Map(bookings.map(item => [key(item.slot_date, item.slot_time), item]))
-  const pendingBySlot = new Map(requests.filter(item => item.status === 'pending').map(item => [key(item.slot_date, item.slot_time), item]))
+  const pendingBySlot = new Map()
+  for (const request of pendingRequests) {
+    const slot = key(request.slot_date, request.slot_time)
+    if (!pendingBySlot.has(slot)) pendingBySlot.set(slot, [])
+    pendingBySlot.get(slot).push(request)
+  }
   const ownBandIds = new Set(bands.map(item => Number(item.id)))
   const selectedBooking = selected && bookingBySlot.get(key(selected.date, selected.time))
-  const selectedRequest = selected && pendingBySlot.get(key(selected.date, selected.time))
+  const selectedPending = selected ? pendingBySlot.get(key(selected.date, selected.time)) || [] : []
+  const selectedRequest = selected && requests.find(item => item.status === 'pending' &&
+    item.slot_date === selected.date && item.slot_time === selected.time &&
+    Date.parse(`${item.slot_date}T${item.slot_time}:00+08:00`) > Date.now())
   const eligible = selected && !selectedBooking && !selectedRequest &&
     canRequest(state, selected.date, selected.time)
   return <section className="booking-calendar" aria-labelledby="booking-calendar-title">
@@ -86,27 +96,34 @@ export default function BookingCalendar() {
         <div className="booking-grid-time">{time}</div>
         {dates.map(date => {
           const booking = bookingBySlot.get(key(date, time))
-          const pending = pendingBySlot.get(key(date, time))
+          const pending = pendingBySlot.get(key(date, time)) || []
           const open = canRequest(state, date, time)
           const mine = booking?.booking_type === 'individual' && Number(booking.user_id) === Number(user.id)
+          const holder = booking?.booked_for || booking?.band_name || 'Booked'
           const kind = booking ? mine ? 'mine' : booking.booking_type === 'band' ? 'band' : 'booked' :
-            pending ? 'pending' : open ? 'available' : 'closed'
-          const label = booking ? mine ? 'My booking' : booking.band_name || 'Booked' :
-            pending ? 'Requested' : open ? 'Available' : 'Closed'
+            pending.length ? 'pending' : open ? 'available' : 'closed'
+          const status = booking ? 'Confirmed' : pending.length ? `Requested (${pending.length})` : open ? 'Available' : 'Closed'
+          const names = booking ? holder : pending.map(item => item.requester_name).join(', ')
           return <button type="button" role="gridcell" key={date}
             className={`booking-slot booking-slot-${kind}`}
             aria-pressed={selected?.date === date && selected?.time === time}
-            aria-label={`${date} at ${time}: ${label}`}
+            aria-label={`${date} at ${time}: ${status}${names ? ` for ${names}` : ''}`}
+            title={names ? `${status}: ${names}` : status}
             onClick={() => setSelected({ date, time })}>
-            <span>{label}</span>
+            <span className="booking-slot-status">{status}</span>
+            {names && <span className="booking-slot-names">{names}</span>}
           </button>
         })}
       </div>)}
     </div></div>}
     {selected && <div className="booking-selection">
       <h3>{selected.date} at {selected.time}</h3>
-      {selectedBooking && <p>{selectedBooking.band_name || (Number(selectedBooking.user_id) === Number(user.id) ? 'Your confirmed booking' : 'Booked')}</p>}
-      {selectedRequest && <p>Your request is pending. It does not hold the slot.</p>}
+      {selectedBooking && <p>Confirmed for <strong>{selectedBooking.booked_for || selectedBooking.band_name || 'Booked'}</strong>.</p>}
+      {!selectedBooking && selectedPending.length > 0 && <div>
+        <p>{selectedPending.length} pending request{selectedPending.length === 1 ? '' : 's'}. Requests do not hold this slot.</p>
+        <ul>{selectedPending.map((item, index) => <li key={index}>{item.requester_name}</li>)}</ul>
+      </div>}
+      {selectedRequest && <p>Your request is pending.</p>}
       {eligible && <button disabled={busy} onClick={() => act('/individual-booking-requests',
         { slot_date: selected.date, slot_time: selected.time })}>Request slot</button>}
       {selectedRequest && <button disabled={busy} onClick={() => act(`/booking-requests/${selectedRequest.id}/withdraw`)}>Withdraw request</button>}

@@ -18,7 +18,7 @@ router.get('/booking-weeks', requireApproved, asyncRoute(async (req, res) => {
 }))
 
 router.get('/bookings', requireApproved, asyncRoute(async (req, res) => {
-  res.json({ bookings: await listBookings(req.query.week) })
+  res.json(await listBookings(req.query.week))
 }))
 
 router.post('/bookings/:id/release', sameOrigin, requireApproved, asyncRoute(async (req, res) => {

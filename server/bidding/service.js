@@ -225,14 +225,31 @@ async function listBids({ week, bandId, actorId, admin }) {
 
 async function listBookings(week) {
   requireWeek(week)
-  const result = await pool.query(
+  const confirmed = await pool.query(
     `SELECT bk.id, bk.booking_type, bk.band_id, bk.user_id, b.name AS band_name,
+            CASE WHEN bk.booking_type = 'band' THEN b.name
+                 WHEN u.telegram_username IS NOT NULL AND u.telegram_username <> ''
+                   THEN '@' || u.telegram_username
+                 ELSE u.display_name END AS booked_for,
             bk.slot_date::text AS slot_date, left(bk.slot_time::text, 5) AS slot_time,
-            bk.status FROM bookings bk LEFT JOIN bands b ON b.id = bk.band_id
+            bk.status FROM bookings bk
+            LEFT JOIN bands b ON b.id = bk.band_id
+            LEFT JOIN users u ON u.id = bk.user_id
      WHERE bk.slot_date BETWEEN $1::date AND ($1::date + 6) AND bk.status = 'confirmed'
      ORDER BY bk.slot_date, bk.slot_time`, [week]
   )
-  return result.rows
+  const pending = await pool.query(
+    `SELECT r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
+            CASE WHEN u.telegram_username IS NOT NULL AND u.telegram_username <> ''
+                   THEN '@' || u.telegram_username
+                 ELSE u.display_name END AS requester_name
+     FROM booking_requests r JOIN users u ON u.id = r.requester_user_id
+     WHERE r.booking_type = 'individual' AND r.status = 'pending'
+       AND r.slot_date BETWEEN $1::date AND ($1::date + 6)
+       AND (r.slot_date + r.slot_time) AT TIME ZONE 'Asia/Singapore' > NOW()
+     ORDER BY r.slot_date, r.slot_time, r.created_at, r.id`, [week]
+  )
+  return { bookings: confirmed.rows, pending_requests: pending.rows }
 }
 
 module.exports = {

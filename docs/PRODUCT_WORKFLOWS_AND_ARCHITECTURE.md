@@ -359,6 +359,8 @@ Running the allocation produces suggestions and does not create a Calendar event
 
 Multiple pending requests may target one slot. They are visible to the admin as competing requests; submitting first does not guarantee approval. A user may have multiple pending requests and confirmed bookings. There are no primary/extra categories or displacement rights.
 
+The shared calendar shows the band or individual named on each confirmed booking. For a slot with pending requests, it shows the requester names and count with a clear pending label; those requests do not hold the slot. Long names may be truncated in the grid, with full names available when the slot is selected and to assistive technology.
+
 ### 11.3 Requesting an individual slot
 
 1. The user selects a slot in a released week.
