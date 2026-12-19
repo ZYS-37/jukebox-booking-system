@@ -1,6 +1,6 @@
 # UAT operations
 
-**Status:** Neon UAT schema v1 installed and verified. UAT Telegram bot and first admin identity are ready. Public API and frontend health checks pass, and the Main Mini App opens in Telegram. Representative tester seeding and the first CI run remain pending.
+**Status:** Slice 0 foundation is deployed and verified: Neon schema v1, the first admin identity, public API and frontend health checks, Telegram Main Mini App launch, and disposable-database CI. Real tester seeding remains for interactive UAT.
 
 ## Resource inventory
 
@@ -11,7 +11,7 @@
 | Telegram UAT bot username | `@RVRCMRBookingUATBot` | Created; token stored only in ignored local env |
 | First UAT admin Telegram ID | `355977029` | Approved and private chat verified |
 | Main Mini App URL | Same as frontend URL | Set in BotFather; launch confirmed by the first admin |
-| Telegram Login allowed origin and callback | To be assigned in BotFather | Pending |
+| Telegram Login allowed origin and callback | To be assigned in BotFather | Slice 1, when web login is implemented |
 | PostgreSQL project | Neon `neondb`; direct endpoint configured locally | Schema v1 ready |
 | Google Calendar | New isolated UAT calendar | Pending for Slice 6 |
 
@@ -79,16 +79,16 @@ Fill this in after external UAT resources are available:
 | Duplicate Telegram ID rejected | Passed on Neon in rollback-only check |
 | Second confirmed booking for one slot rejected | Passed on Neon in rollback-only check |
 | Admin bootstrap rerun idempotent | Passed on Neon; first admin remains approved |
-| Seed rerun idempotent | Pending |
+| Seed rerun idempotent | Synthetic seed passed in disposable CI database; real tester seed pending on Neon |
 | Transaction and outbox rollback test | Passed on Neon; verification rows removed |
 | Local `/api/ping` and `/api/ready` | 200; readiness reported schema version 1 |
 | Public `/api/ping` and `/api/ready` | HTTP 200; `{"ok":true}` and `{"ready":true,"schema_version":1}` |
 | Legacy routes unavailable | Local API and public `/api/auth/login` returned 404 |
 | React production build | Passed locally |
 | Server automated tests | 8 passed locally |
-| CI fresh install and repeatable synthetic seed | Workflow added; first GitHub Actions run pending |
+| CI fresh install and repeatable synthetic seed | GitHub Actions run passed after lockfile fix; reported by project owner |
 | Frontend opens in browser and Telegram | Public page and deep link returned HTTP 200; first admin confirmed Telegram launch |
-| Git revision and deployment ID | Frontend/API code at `3b86bd5`; deployment ID not recorded |
+| Git revision and deployment ID | Slice 0 CI fix at `bdb6213`; deployment IDs not recorded |
 
 ## Recovery notes
 
