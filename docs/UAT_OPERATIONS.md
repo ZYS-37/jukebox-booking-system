@@ -1,6 +1,6 @@
 # UAT operations
 
-**Status:** Slice 0 foundation is deployed and verified: Neon schema v1, the first admin identity, public API and frontend health checks, Telegram Main Mini App launch, and disposable-database CI. Real tester seeding remains for interactive UAT.
+**Status:** Slice 0 foundation and Slice 1 authentication/onboarding are deployed and verified. Browser OIDC and Mini App login both reached the seeded admin account; a separate tester reached the pending roster-check screen. The updated disposable-database CI passed. The full representative tester seed remains for later interactive UAT.
 
 ## Resource inventory
 
@@ -11,7 +11,7 @@
 | Telegram UAT bot username | `@RVRCMRBookingUATBot` | Created; token stored only in ignored local env |
 | First UAT admin Telegram ID | `355977029` | Approved and private chat verified |
 | Main Mini App URL | Same as frontend URL | Set in BotFather; launch confirmed by the first admin |
-| Telegram Login allowed origin and callback | To be assigned in BotFather | Slice 1, when web login is implemented |
+| Telegram Login trusted origin and redirect URI | UAT frontend origin and `/api/auth/telegram/callback` | Configured in BotFather OIDC settings; browser login passed |
 | PostgreSQL project | Neon `neondb`; direct endpoint configured locally | Schema v1 ready |
 | Google Calendar | New isolated UAT calendar | Pending for Slice 6 |
 
@@ -96,7 +96,7 @@ Slice 1 keeps Mini App and browser sessions on the same frontend origin. The bro
 
 Before deploying Slice 1, set these **Production** variables on the **API** Vercel project: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID`, `TELEGRAM_OIDC_CLIENT_SECRET`, `TELEGRAM_OIDC_REDIRECT_URI`, `SESSION_SECRET`, and `PUBLIC_APP_URL`. The two URL values must match the callback and frontend origin above exactly. Copy credentials from the ignored `server/.env`, never from this document. A new Vercel deployment is required after changing environment variables.
 
-The local `auth:smoke-uat` command verified the approved admin's Mini App signature exchange, database session, logout, and OIDC start redirect against Neon. It removes the test session. Automated tests cover tampered and expired Mini App data, invalid OIDC claims and signatures, and tampered flow cookies. The CI workflow is configured to check new-user onboarding and a single pending approval request in a disposable database on its next run. A real Telegram browser login and Mini App launch remain the public Slice 1 gate after deployment.
+The local `auth:smoke-uat` command verified the approved admin's Mini App signature exchange, database session, logout, and OIDC start redirect against Neon. It removes the test session. Automated tests cover tampered and expired Mini App data, invalid OIDC claims and signatures, and tampered flow cookies. The updated GitHub Actions workflow passed for commit `dad8522`, including new-user onboarding and one pending approval request in a disposable database. The first admin confirmed successful browser OIDC and Telegram Mini App sign-ins on the public UAT frontend; a read-only Neon check found two active sessions on that seeded admin account. A separate real tester confirmed the pending roster-check screen after onboarding; read-only Neon counts found one pending account, one pending approval request, and one queued approval event. Delivery and admin decisions begin in Slice 2.
 
 ## Recovery notes
 
