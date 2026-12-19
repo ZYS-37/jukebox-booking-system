@@ -226,7 +226,7 @@ async function listBids({ week, bandId, actorId, admin }) {
 async function listBookings(week) {
   requireWeek(week)
   const result = await pool.query(
-    `SELECT bk.id, bk.booking_type, bk.band_id, b.name AS band_name,
+    `SELECT bk.id, bk.booking_type, bk.band_id, bk.user_id, b.name AS band_name,
             bk.slot_date::text AS slot_date, left(bk.slot_time::text, 5) AS slot_time,
             bk.status FROM bookings bk LEFT JOIN bands b ON b.id = bk.band_id
      WHERE bk.slot_date BETWEEN $1::date AND ($1::date + 6) AND bk.status = 'confirmed'

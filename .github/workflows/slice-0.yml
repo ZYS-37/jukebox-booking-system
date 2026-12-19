@@ -83,5 +83,10 @@ jobs:
           CI: 'true'
           NODE_ENV: production
         run: npm --prefix server run bidding:smoke-uat
+      - name: Verify individual requests and booking transitions against PostgreSQL
+        env:
+          CI: 'true'
+          NODE_ENV: production
+        run: npm --prefix server run booking:smoke-uat
       - name: Build frontend
         run: npm --prefix client run build

@@ -38,4 +38,17 @@ async function makeApprovalButtons(requestId) {
   return { inline_keyboard: [buttons, ...(url ? [[{ text: 'Open web app', url }]] : [])] }
 }
 
-module.exports = { telegramCall, escapeHtml, tokenHash, makeApprovalButtons }
+async function makeBookingRequestButtons(requestId) {
+  const buttons = []
+  for (const [action, label] of [['approve', 'Approve slot'], ['reject', 'Reject']]) {
+    const token = crypto.randomBytes(24).toString('base64url')
+    await pool.query(
+      `INSERT INTO bot_action_tokens (token_hash, action_type, subject_id, expires_at)
+       VALUES ($1, $2, $3, NOW() + INTERVAL '7 days')`,
+      [tokenHash(token), `booking_${action}`, requestId])
+    buttons.push({ text: label, callback_data: `b:${requestId}:${token}` })
+  }
+  return { inline_keyboard: [buttons] }
+}
+
+module.exports = { telegramCall, escapeHtml, tokenHash, makeApprovalButtons, makeBookingRequestButtons }

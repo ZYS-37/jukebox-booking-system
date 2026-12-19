@@ -1,6 +1,6 @@
 const { pool, withTransaction } = require('./db')
 const { appendOutboxEvent } = require('./outbox')
-const { telegramCall, escapeHtml, makeApprovalButtons } = require('./telegramApi')
+const { telegramCall, escapeHtml, makeApprovalButtons, makeBookingRequestButtons } = require('./telegramApi')
 
 async function claimEvent() {
   return withTransaction(async client => {
@@ -106,6 +106,42 @@ async function fanOutBandBooking(event) {
   }))
 }
 
+async function fanOutBookingRequestPrompt(event) {
+  const admins = await pool.query(`SELECT id, telegram_private_chat_id FROM users
+    WHERE role = 'admin' AND status = 'approved' AND telegram_private_chat_id IS NOT NULL`)
+  await withTransaction(async client => {
+    for (const admin of admins.rows) await appendOutboxEvent(client, {
+      type: 'telegram.booking_request_prompt', aggregateId: event.payload.requestId,
+      deduplicationKey: `booking-request-prompt:${event.payload.requestId}:${admin.id}`,
+      payload: { requestId: event.payload.requestId, chatId: String(admin.telegram_private_chat_id) }
+    })
+  })
+}
+async function fanOutBookingRequestStatus(event) {
+  const result = await pool.query(`SELECT u.telegram_private_chat_id FROM booking_requests r
+    JOIN users u ON u.id = r.requester_user_id WHERE r.id = $1`, [event.payload.requestId])
+  const chatId = result.rows[0]?.telegram_private_chat_id
+  if (!chatId) return
+  await withTransaction(client => appendOutboxEvent(client, {
+    type: 'telegram.booking_request_status', aggregateId: event.payload.requestId,
+    deduplicationKey: `booking-request-status-message:${event.payload.requestId}:${event.payload.status}`,
+    payload: { ...event.payload, chatId: String(chatId) }
+  }))
+}
+async function fanOutIndividualBooking(event) {
+  const result = await pool.query(`SELECT u.telegram_private_chat_id FROM bookings bk
+    LEFT JOIN bands b ON b.id = bk.band_id
+    JOIN users u ON u.id = COALESCE(bk.user_id, b.leader_user_id)
+    WHERE bk.id = $1`, [event.payload.bookingId])
+  const chatId = result.rows[0]?.telegram_private_chat_id
+  if (!chatId) return
+  await withTransaction(client => appendOutboxEvent(client, {
+    type: 'telegram.individual_booking_cancelled', aggregateId: event.payload.bookingId,
+    deduplicationKey: `individual-booking-cancelled:${event.payload.bookingId}`,
+    payload: { ...event.payload, chatId: String(chatId) }
+  }))
+}
+
 async function fanOutWeekHandoff(event) {
   const recipients = await pool.query(
     `SELECT id, telegram_private_chat_id FROM users
@@ -147,9 +183,39 @@ async function deliver(event) {
   if (event.event_type === 'user.approval_requested') return fanOutRequest(event)
   if (event.event_type === 'user.approval_decided') return fanOutDecision(event)
   if (event.event_type === 'user.account_status_changed') return fanOutAccountStatus(event)
-  if (event.event_type === 'booking.confirmed') return fanOutBandBooking(event)
+  if (event.event_type === 'booking_request.admin_prompt') return fanOutBookingRequestPrompt(event)
+  if (event.event_type === 'booking_request.status') return fanOutBookingRequestStatus(event)
+  if (event.event_type === 'booking.confirmed') {
+    const type = await pool.query('SELECT booking_type FROM bookings WHERE id = $1', [p.bookingId])
+    if (type.rows[0]?.booking_type === 'band') return fanOutBandBooking(event)
+    return
+  }
+  if (event.event_type === 'booking.cancelled') return fanOutIndividualBooking(event)
   if (event.event_type === 'week.handoff') return fanOutWeekHandoff(event)
   if (event.event_type === 'booking.released') return fanOutBandRelease(event)
+  if (event.event_type === 'telegram.booking_request_prompt') {
+    const result = await pool.query(`SELECT r.status, r.slot_date::text AS slot_date,
+      left(r.slot_time::text, 5) AS slot_time, u.display_name FROM booking_requests r
+      JOIN users u ON u.id = r.requester_user_id WHERE r.id = $1`, [p.requestId])
+    const request = result.rows[0]
+    if (request?.status !== 'pending') return
+    await telegramCall('sendMessage', {
+      chat_id: p.chatId,
+      text: `Individual slot request #${p.requestId}\n${request.display_name}\n${request.slot_date} ${request.slot_time} Singapore time.`,
+      reply_markup: await makeBookingRequestButtons(p.requestId)
+    })
+    return
+  }
+  if (event.event_type === 'telegram.booking_request_status') {
+    await telegramCall('sendMessage', { chat_id: p.chatId,
+      text: `Your request for ${p.slotDate} at ${p.slotTime} is ${p.status}.` })
+    return
+  }
+  if (event.event_type === 'telegram.individual_booking_cancelled') {
+    await telegramCall('sendMessage', { chat_id: p.chatId,
+      text: `Your booking for ${p.slotDate} at ${p.slotTime} was ${p.status}.` })
+    return
+  }
   if (event.event_type === 'telegram.approval_prompt') {
     const result = await pool.query(
       `SELECT r.status, u.telegram_user_id, u.telegram_username, u.display_name

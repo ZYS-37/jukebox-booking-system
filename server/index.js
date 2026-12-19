@@ -7,6 +7,8 @@ const approvalRoutes = require('./approval/routes')
 const telegramWebhook = require('./telegramWebhook')
 const { dispatchOutbox } = require('./outboxWorker')
 const biddingRoutes = require('./bidding/routes')
+const bookingRoutes = require('./booking/routes')
+const { expirePending } = require('./booking/service')
 
 const app = express()
 app.set('trust proxy', 1)
@@ -36,12 +38,16 @@ app.use('/api', authRoutes)
 app.use('/api/admin', approvalRoutes)
 app.use('/api/telegram', telegramWebhook)
 app.use('/api', biddingRoutes)
+app.use('/api', bookingRoutes)
 
 app.get('/api/internal/outbox', async (req, res, next) => {
   if (!process.env.CRON_SECRET || req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
     return res.status(403).json({ error: 'Forbidden.' })
   }
-  try { res.json({ processed: await dispatchOutbox({ limit: 20 }) }) } catch (error) { next(error) }
+  try {
+    const expired = await expirePending(40)
+    res.json({ expired, processed: await dispatchOutbox({ limit: 20 }) })
+  } catch (error) { next(error) }
 })
 
 app.use((err, req, res, next) => {

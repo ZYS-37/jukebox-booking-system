@@ -7,6 +7,7 @@ const {
 } = require('./service')
 const { createPreview, getRun, overrideResult, finalizeRun } = require('./allocation')
 const { releaseBandBooking } = require('./bookingRelease')
+const { BookingError } = require('../booking/service')
 
 const router = express.Router()
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next)
@@ -88,7 +89,7 @@ router.post('/admin/allocation-runs/:id/finalize', sameOrigin, requireAdmin, asy
 }))
 
 router.use((error, req, res, next) => {
-  if (error instanceof BiddingError) return res.status(error.status).json({ error: error.message })
+  if (error instanceof BiddingError || error instanceof BookingError) return res.status(error.status).json({ error: error.message })
   if (error.code === '23505' && error.constraint === 'bookings_one_confirmed_per_slot') {
     return res.status(409).json({ error: 'A selected slot is already booked.' })
   }

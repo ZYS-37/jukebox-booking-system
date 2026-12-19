@@ -5,6 +5,7 @@ const { findOrCreateUser } = require('./auth/session')
 const { decideApproval, ApprovalError } = require('./approval/service')
 const { dispatchOutbox } = require('./outboxWorker')
 const { telegramCall, tokenHash } = require('./telegramApi')
+const { decide, BookingError } = require('./booking/service')
 
 const router = express.Router()
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next)
@@ -39,6 +40,39 @@ router.post('/webhook', asyncRoute(async (req, res) => {
 
   const callback = update.callback_query
   if (!callback) return res.json({ ok: true })
+  const bookingMatch = /^b:([1-9]\d*):([A-Za-z0-9_-]{32})$/.exec(callback.data || '')
+  if (bookingMatch) {
+    let message
+    let decision
+    try {
+      const admin = await pool.query(
+        "SELECT id FROM users WHERE telegram_user_id = $1 AND role = 'admin' AND status = 'approved'",
+        [String(callback.from.id)])
+      if (!admin.rows[0]) throw new BookingError('Approved admin access required.', 403)
+      const token = await pool.query('SELECT action_type FROM bot_action_tokens WHERE token_hash = $1',
+        [tokenHash(bookingMatch[2])])
+      const action = token.rows[0]?.action_type?.replace(/^booking_/, '')
+      if (!['approve', 'reject'].includes(action)) throw new BookingError('Decision button expired.', 409)
+      decision = await decide({ requestId: bookingMatch[1], actorId: admin.rows[0].id,
+        action, reason: action === 'reject' ? 'Rejected by admin in Telegram' : null,
+        botTokenHash: tokenHash(bookingMatch[2]) })
+      message = decision.alreadyDecided ? `Already ${decision.status}.` : `Request ${decision.status}.`
+    } catch (error) {
+      if (!(error instanceof BookingError)) throw error
+      message = error.message
+    }
+    await telegramCall('answerCallbackQuery', {
+      callback_query_id: callback.id, text: message.slice(0, 180), show_alert: !decision })
+    if (decision && callback.message?.chat?.id && callback.message?.message_id) {
+      await telegramCall('editMessageText', {
+        chat_id: callback.message.chat.id, message_id: callback.message.message_id,
+        text: `Individual request #${bookingMatch[1]}: ${decision.status}.`,
+        reply_markup: { inline_keyboard: [] }
+      }).catch(error => console.error('Booking request message edit failed:', error.message))
+    }
+    if (decision && !decision.alreadyDecided) await dispatchOutbox({ limit: 8 })
+    return res.json({ ok: true })
+  }
   const match = /^a:([1-9]\d*):([A-Za-z0-9_-]{32})$/.exec(callback.data || '')
   if (!match) {
     await telegramCall('answerCallbackQuery', { callback_query_id: callback.id, text: 'Unknown action.' })
