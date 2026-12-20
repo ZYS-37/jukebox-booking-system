@@ -1,6 +1,6 @@
 # Rough UAT implementation plan
 
-**Status:** Slices 0–4 verified; Slice 5 deployed with guided live test pending; Slice 6 implementation in progress
+**Status:** Slices 0–5 verified; Slice 6 Calendar integration verified, full UAT pass pending
 **Updated:** 19 December 2026
 **Authority:** [Product Workflows and Architecture](PRODUCT_WORKFLOWS_AND_ARCHITECTURE.md) defines behavior. This plan defines an order of work and a testable UAT slice; it does not change the product rules.
 
@@ -57,7 +57,15 @@ Eligibility update: every approved account, including admins, may request indivi
 
 Slice 4 closeout (19 December 2026): request submission, own requests and withdrawal, admin queue and decisions, expiry worker, individual and admin cancellation, shared leader release, Telegram request buttons and status delivery, and the responsive slot grid are deployed. Two approved accounts submitted competing requests #3 and #4 for `2026-12-31` 11:00 Singapore time. The user approved #4 on the web; read-only verification found #4 `approved`, #3 `unavailable`, and one confirmed booking. The bot callback path passed disposable PostgreSQL CI run [50499074940](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50499074940). The calendar displays pending request count and requester names, and confirmed holder names, truncating long names in the grid while preserving full names in details and accessible labels.
 
-Slice 5 checkpoint (19 December 2026): commit `31a5e19` implements exact future holiday-week release and closure, holiday band requests, individual requests through the existing path, one shared admin queue and decision service, and the calendar/admin controls. Disposable PostgreSQL [CI run 50499748909](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50499748909) passed holiday conflict, timing, leadership, competition, release, and closure checks. Both UAT Vercel deployments report success. No live holiday week has been released yet; the guided test needs the user's chosen future Monday date(s).
+Slice 5 checkpoint (19 December 2026): commit `31a5e19` implements exact future holiday-week release and closure, holiday band requests, individual requests through the existing path, one shared admin queue and decision service, and the calendar/admin controls. Disposable PostgreSQL [CI run 50499748909](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50499748909) passed holiday conflict, timing, leadership, competition, release, and closure checks. Both UAT Vercel deployments report success. The guided live release test remained pending at this checkpoint.
+
+Live holiday checkpoint (20 December 2026): the user chose the Monday `2027-01-18` week. A read-only preflight found no week record, bidding window, bids, allocation run, bookings, or active blocks for 18–24 January. The approved admin actor released that exact week; read-only verification found `mode=holiday`, `phase=holiday_released`, and release actor/time recorded. Both UAT readiness endpoints returned 200 and the release outbox event delivered. At that checkpoint, the guided individual-versus-band request and decision test was pending.
+
+Slice 5 live gate (20 December 2026): an approved account submitted holiday band request #6 for Wednesday `2027-01-20` 13:00 Singapore time, and a different approved account submitted individual request #7 for the same slot. Both were pending, their names appeared on the shared schedule, and no booking or block occupied the slot. The user approved #6 with the Telegram admin button. Read-only verification found #6 `approved`, #7 `unavailable`, one `confirmed` band booking (#7) for the slot, a consumed Telegram approval token, delivered requester/admin notifications, and a delivered Calendar sync event with the booking marked `synced`. The schedule now shows `UAT Admin Band` as holder and no pending competitors. A separate individual request #5 for Thursday `2027-01-21` 09:00 remained pending at this checkpoint; cleanup was awaiting the requester's choice.
+
+Cleanup closeout: the requester withdrew #5 in the app; read-only verification found `withdrawn` and a delivered Telegram status message. The user chose to keep the confirmed #6 band booking. Booking #7 remains `confirmed`.
+
+The user visually confirmed that the `2027-01-20` 13:00 `UAT Admin Band` booking appears in both the app and Google Calendar at the correct Singapore time.
 
 Implement the normal-week individual journey before the holiday-week controls in Slice 5. The current `server/schema.sql` already includes `booking_requests`, `bookings`, `booking_events`, `bot_action_tokens`, `outbox_events`, the one-confirmed-booking-per-slot partial unique index, and the necessary request statuses. Check the deployed schema before adding a migration; do not reinstall the baseline on Neon.
 
