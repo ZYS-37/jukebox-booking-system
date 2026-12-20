@@ -10,12 +10,14 @@
 .booking-legend span { display: inline-flex; align-items: center; gap: .35rem; }
 .booking-legend-swatch { display: inline-block; width: .85rem; height: .85rem; border: 1px solid; border-radius: .2rem; }
 .booking-scroll-hint { display: none; }
-.booking-grid-scroll { overflow-x: auto; padding-bottom: .4rem; }
+.booking-grid-scroll { overflow: auto; max-height: min(65vh, 30rem); position: relative; padding-bottom: .4rem; }
 .booking-grid { min-width: 600px; display: grid; grid-template-columns: 4rem repeat(7, minmax(0, 1fr)); gap: .25rem; }
-.booking-grid-corner, .booking-grid-day { padding: .35rem; font-weight: 700; text-align: center; }
+.booking-grid-corner, .booking-grid-day { padding: .35rem; font-weight: 700; text-align: center; background: #f7faff; border-bottom: 1px solid #91a4ba; }
+.booking-grid-corner { position: sticky; top: 0; left: 0; z-index: 3; border-right: 1px solid #91a4ba; }
+.booking-grid-day { position: sticky; top: 0; z-index: 2; }
 .booking-grid-day small { display: block; font-weight: 400; }
 .booking-grid-row { display: contents; }
-.booking-grid-time { align-self: center; text-align: right; padding-right: .3rem; font-size: .85rem; }
+.booking-grid-time { position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; justify-content: flex-end; padding-right: .3rem; font-size: .85rem; background: #f7faff; border-right: 1px solid #91a4ba; }
 .booking-slot { min-width: 0; min-height: 3.2rem; border: 1px solid #b9c4d4; border-radius: .35rem; background: #fff; padding: .2rem; cursor: pointer; font-size: .74rem !important; line-height: 1.2; overflow: hidden; text-align: center; }
 .booking-slot-status { display: block; font-weight: 700; }
 .booking-slot-names { display: block; max-width: 100%; margin-top: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
