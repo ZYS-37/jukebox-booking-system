@@ -1,6 +1,6 @@
 # UAT operations
 
-**Status:** Slice 0 foundation and Slice 1 authentication/onboarding are deployed and verified. Browser OIDC and Mini App login both reached the seeded admin account; a separate tester reached the pending roster-check screen. The updated disposable-database CI passed. The full representative tester seed remains for later interactive UAT.
+**Status:** Slices 0–6 rough UAT verified on 20 December 2026. Browser OIDC, Telegram Mini App, booking decisions, Calendar sync and deletion, and the admin recovery path were exercised; the final data audit found no unexplained integration mismatch.
 
 ## Resource inventory
 
@@ -162,7 +162,9 @@ The user visually confirmed that the `2026-12-31` 11:00 booking appears at the c
 
 Slice 6 live transition checkpoint: individual request #8 for Tuesday `2027-01-19` 11:00 Singapore time was approved on the web, then cancelled by the owner after they saw the Calendar event. Booking #8 is `cancelled`, its Calendar sync is `deleted`, and the slot is free. Band request #9 for Tuesday `2027-01-19` 13:00 was approved on the web, then released by the leader after Calendar creation. Booking #9 is `released`, its Calendar sync is `deleted`, the slot is free, and the Telegram release message delivered. The user's retained Wednesday `2027-01-20` 13:00 band booking remains `confirmed` and `synced`. Disposable PostgreSQL [CI run 50572402701](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50572402701) passed a failed-outbox/admin-retry check.
 
-The user visually confirmed both temporary 19 January Calendar events are absent and the retained 20 January event remains. Final read-only UAT audit: no pending, processing, failed, or dead outbox events; five confirmed bookings synced; one cancelled and one released booking both deleted from Calendar; no active slot blocks. The final sign-off check is usability of the latest calendar and admin queue build in Telegram's narrow WebView and on desktop.
+The user visually confirmed both temporary 19 January Calendar events are absent and the retained 20 January event remains. Final read-only UAT audit: no pending, processing, failed, or dead outbox events; five confirmed bookings synced; one cancelled and one released booking both deleted from Calendar; no active slot blocks. At this checkpoint, the final sign-off check was usability of the latest calendar and admin queue build in Telegram's narrow WebView and on desktop.
+
+Rough UAT sign-off (20 December 2026): the calendar dates and time labels were made sticky within the two-direction scroll pane in commit `75e6977`. A phone-width rendered preview and [CI run 50573521312](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50573521312) passed; the user refreshed the Telegram Mini App and found the layout acceptable. The final API and frontend proxy readiness checks returned 200. The final data audit had no outstanding outbox events or active blocks, and booking/Calendar states matched. Further visual styling can be improved without blocking rough UAT.
 
 ## Recovery notes
 

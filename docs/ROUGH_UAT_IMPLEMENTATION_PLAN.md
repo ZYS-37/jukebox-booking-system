@@ -1,7 +1,7 @@
 # Rough UAT implementation plan
 
-**Status:** Slices 0–5 verified; Slice 6 integration journeys and data audit passed, final narrow-screen UI check pending
-**Updated:** 19 December 2026
+**Status:** Slices 0–6 rough UAT verified; further visual polish is optional follow-up
+**Updated:** 20 December 2026
 **Authority:** [Product Workflows and Architecture](PRODUCT_WORKFLOWS_AND_ARCHITECTURE.md) defines behavior. This plan defines an order of work and a testable UAT slice; it does not change the product rules.
 
 ## 1. UAT outcome
@@ -171,7 +171,9 @@ The user visually confirmed that the `2026-12-31` 11:00 booking appears at the c
 
 Slice 6 transition checkpoint (20 December 2026): approved individual request #8 for holiday Tuesday `2027-01-19` 11:00 Singapore time was approved on the web. The requester saw the Calendar event and cancelled through their account. Read-only checks found booking #8 `cancelled`, `calendar_sync_status=deleted`, no confirmed occupancy, and delivered cancellation and Calendar outbox events. Holiday band request #9 for Tuesday `2027-01-19` 13:00 was approved on the web, then released through the band leader's **Release slot** action after Calendar creation. Booking #9 is `released`, Calendar sync is `deleted`, the slot is free, and the release Telegram event delivered. The retained Wednesday `2027-01-20` 13:00 band booking remains `confirmed` and `synced`. Disposable PostgreSQL [CI run 50572402701](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50572402701) passed a failed-outbox/admin-retry check without changing confirmed bookings. The UI now shows the final booking state in request history, distinguishes band from individual requests in the admin queue, and hints at horizontal calendar scrolling on narrow screens.
 
-The user visually confirmed both temporary 19 January Calendar events are gone and the retained 20 January band event remains. A read-only live audit found no pending, processing, failed, or dead outbox events; five confirmed bookings synced; one cancelled and one released booking both deleted from Calendar; and no active slot blocks. The remaining Slice 6 check is visual usability of the latest calendar and admin queue build in Telegram's narrow WebView and on desktop.
+The user visually confirmed both temporary 19 January Calendar events are gone and the retained 20 January band event remains. A read-only live audit found no pending, processing, failed, or dead outbox events; five confirmed bookings synced; one cancelled and one released booking both deleted from Calendar; and no active slot blocks. At this checkpoint, the remaining Slice 6 check was visual usability of the latest calendar and admin queue build in Telegram's narrow WebView and on desktop.
+
+Slice 6 sign-off (20 December 2026): commit `75e6977` added frozen date and time panes to the scrollable calendar after the user identified them as important on a narrow screen. A phone-width rendered preview showed dates visible while scrolling vertically and times visible while scrolling horizontally. The deployed frontend served the new CSS, [CI run 50573521312](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50573521312) passed, and the user refreshed the Telegram Mini App and found the result acceptable. A final read-only audit again found no outstanding outbox events, five confirmed/synced bookings, one cancelled/deleted booking, one released/deleted booking, and no active blocks. API and frontend readiness both returned 200. The served-code search found no reachable obsolete email/OTP, primary/extra, displacement, global holiday switch, or leader-confirmation flow. Further calendar styling may be refined later; it is not a rough UAT blocker.
 
 ## 11. UAT script and pass criteria
 
