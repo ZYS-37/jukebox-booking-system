@@ -149,6 +149,33 @@ async function run() {
     assert.equal(history.rows[0].total, 1)
     const available = await request(app).get(`/api/bookings?week=${week}`).set('Cookie', leader1)
     assert.equal(available.body.bookings.length, finalized.body.confirmedBookings - 1)
+    const originalBand = firstBands.body.bands[0]
+    const editPath = `/api/admin/bands/${band1}`
+    const leader2User = await pool.query('SELECT id FROM users WHERE telegram_user_id = $1',
+      [process.env.UAT_LEADER_2_TELEGRAM_ID])
+    const edited = { name: originalBand.name + ' Edited', band_type: 'cbtr',
+      leader_user_id: leader2User.rows[0].id }
+    assert.equal((await put(editPath, leader1, edited)).status, 403)
+    assert.equal((await put(editPath, admin, { ...edited, leader_user_id: 999999 })).status, 409)
+    assert.equal((await put(editPath, admin, { ...edited, name: secondBands.body.bands[0].name })).status, 409)
+    const updated = await put(editPath, admin, edited)
+    assert.equal(updated.status, 200, JSON.stringify(updated.body))
+    assert.equal(updated.body.band.name, edited.name)
+    assert.equal(updated.body.band.band_type, 'cbtr')
+    assert.ok((await request(app).get('/api/bands/mine').set('Cookie', leader2)).body.bands
+      .some(item => item.id === band1))
+    assert.ok(!(await request(app).get('/api/bands/mine').set('Cookie', leader1)).body.bands
+      .some(item => item.id === band1))
+    const rescored = await request(app).get(`/api/bands/${band1}/bids/${next}`).set('Cookie', leader2)
+    assert.deepEqual(rescored.body.bids.map(bid => bid.bid_value), [4, 3, 2])
+    const restored = await put(editPath, admin, { name: originalBand.name,
+      band_type: originalBand.band_type, leader_user_id: originalBand.leader_user_id })
+    assert.equal(restored.status, 200, JSON.stringify(restored.body))
+    const membership = await pool.query(
+      "SELECT user_id FROM band_members WHERE band_id = $1 AND member_role = 'leader'", [band1])
+    assert.deepEqual(membership.rows.map(row => row.user_id), [originalBand.leader_user_id])
+    const originalScores = await request(app).get(`/api/bands/${band1}/bids/${next}`).set('Cookie', leader1)
+    assert.deepEqual(originalScores.body.bids.map(bid => bid.bid_value), [3, 2, 1])
     console.log('Band bidding, seeded preview, atomic week handoff, and leader release passed.')
   } finally { await pool.end() }
 }

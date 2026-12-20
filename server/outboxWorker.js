@@ -185,7 +185,7 @@ async function deliver(event) {
   if (event.event_type === 'calendar.block_sync') return calendarSync.syncBlock(p.blockId)
   if (['week.bidding_opened', 'week.bidding_closed', 'week.holiday_released',
     'week.holiday_closed', 'band.bids_saved', 'slot.availability_changed',
-    'slot.blocked', 'slot.unblocked'].includes(event.event_type)) return
+    'slot.blocked', 'slot.unblocked', 'user.admin_role_changed'].includes(event.event_type)) return
   if (event.event_type === 'user.approval_requested') return fanOutRequest(event)
   if (event.event_type === 'user.approval_decided') return fanOutDecision(event)
   if (event.event_type === 'user.account_status_changed') return fanOutAccountStatus(event)

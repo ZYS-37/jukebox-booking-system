@@ -9,6 +9,7 @@ const { syncBooking, syncBlock, eventId } = require('../calendar/sync')
 
 const insert = jest.fn()
 const get = jest.fn()
+const patchEvent = jest.fn()
 const remove = jest.fn()
 beforeEach(() => {
   jest.clearAllMocks()
@@ -16,7 +17,7 @@ beforeEach(() => {
   process.env.GOOGLE_CALENDAR_ID = 'uat@example.com'
   process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = 'bot@example.com'
   process.env.GOOGLE_PRIVATE_KEY = 'test-key'
-  google.calendar.mockReturnValue({ events: { insert, get, delete: remove } })
+  google.calendar.mockReturnValue({ events: { insert, get, patch: patchEvent, delete: remove } })
 })
 afterAll(() => {
   delete process.env.ENABLE_GOOGLE_CALENDAR
@@ -51,11 +52,14 @@ test('retry accepts an already inserted event and deletion accepts a missing eve
     .mockResolvedValueOnce({ rows: [] })
   insert.mockRejectedValueOnce({ code: 409 })
   get.mockResolvedValueOnce({ data: { status: 'confirmed' } })
+  patchEvent.mockResolvedValueOnce({ data: {} })
   remove.mockRejectedValueOnce({ code: 404 })
   await syncBooking('42')
   await syncBooking('42')
   expect(get).toHaveBeenCalledWith({ calendarId: 'uat@example.com',
     eventId: eventId('booking', '42') })
+  expect(patchEvent).toHaveBeenCalledWith({ calendarId: 'uat@example.com',
+    eventId: eventId('booking', '42'), requestBody: { summary: 'Practice room: Member' } })
   expect(remove).toHaveBeenCalledWith({ calendarId: 'uat@example.com',
     eventId: eventId('booking', '42') })
   expect(pool.query).toHaveBeenLastCalledWith(expect.stringContaining("calendar_sync_status = 'deleted'"), ['42'])

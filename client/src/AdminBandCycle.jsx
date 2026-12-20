@@ -1,8 +1,69 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './auth/api'
+import { labelledDate } from './dateLabels'
 
 const button = { padding: '8px 12px', margin: '4px 8px 4px 0', borderRadius: 6, border: '1px solid #8193a7', background: '#fff', cursor: 'pointer' }
 const input = { padding: 8, margin: '4px 8px 4px 0', maxWidth: '100%' }
+
+function LeaderSelect({ users, value, onChange, label }) {
+  const [search, setSearch] = useState('')
+  const matches = users.filter(user => !search ||
+    (user.display_name + ' ' + (user.telegram_username || '')).toLowerCase().includes(search.toLowerCase()))
+  return <div className="band-leader-select">
+    <label>{label} search (optional)
+      <input type="search" style={input} value={search} onChange={event => setSearch(event.target.value)}
+        placeholder="Search name or Telegram handle" />
+    </label>
+    <label>{label}
+      <select style={input} value={value} onChange={event => onChange(event.target.value)} required>
+        <option value="">Choose approved leader</option>
+        {users.filter(user => matches.includes(user) || String(user.id) === String(value)).map(user =>
+          <option key={user.id} value={user.id}>{user.display_name} {user.telegram_username ? '(@' + user.telegram_username + ')' : ''}</option>)}
+      </select>
+    </label>
+    {search && matches.length === 0 && <small>No matching approved accounts.</small>}
+  </div>
+}
+
+function BandEditor({ band, users, onSaved }) {
+  const [name, setName] = useState(band.name)
+  const [type, setType] = useState(band.band_type)
+  const [leaderId, setLeaderId] = useState(String(band.leader_user_id))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const save = async event => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiFetch('/admin/bands/' + band.id, {
+        method: 'PUT', body: JSON.stringify({ name, band_type: type, leader_user_id: leaderId })
+      })
+      await onSaved()
+      setNotice('Band updated. Any draft allocation preview for its bids must be created again.')
+    } catch (problem) { setError(problem.message) } finally { setBusy(false) }
+  }
+  return <article className="band-editor">
+    <strong>{band.name}</strong> ({band.band_type}) — leader {band.leader_name}
+    <details>
+      <summary>Edit band</summary>
+      <form onSubmit={save} className="band-edit-form">
+        <label>Band name<input style={input} value={name} onChange={event => setName(event.target.value)}
+          required minLength={2} maxLength={80} /></label>
+        <label>Band type<select style={input} value={type} onChange={event => setType(event.target.value)}>
+          <option value="standard">Standard</option><option value="cbtr">Performance / CBTR</option>
+          <option value="low_priority">Low priority</option>
+        </select></label>
+        <LeaderSelect users={users} value={leaderId} onChange={setLeaderId} label="Band leader" />
+        <button style={button} disabled={busy}>Save band changes</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+    </details>
+  </article>
+}
 
 function nextFutureMonday() {
   const today = new Date()
@@ -31,7 +92,7 @@ function AllocationRow({ runId, row, onSaved }) {
     } catch (problem) { setError(problem.message) } finally { setBusy(false) }
   }
   return <article style={{ border: '1px solid #cbd3dc', borderRadius: 8, padding: 12, marginTop: 10 }}>
-    <strong>{row.slot_date} {row.slot_time}</strong>
+    <strong>{labelledDate(row.slot_date)} {row.slot_time}</strong>
     <div>Suggested: {row.suggested_band_name || 'Unallocated'} {row.explanation.is_tie && '(tie draw)'}</div>
     <div>Final: {row.final_band_name || 'Unallocated'} {row.override_reason && `— ${row.override_reason}`}</div>
     <details><summary>Candidates and loss reasons</summary>
@@ -116,16 +177,14 @@ export default function AdminBandCycle() {
     {notice && <p role="status">{notice}</p>}
 
     <h3>Bands</h3>
-    {bands.map(band => <div key={band.id}>{band.name} ({band.band_type}) — leader {band.leader_name}</div>)}
-    <form onSubmit={create}>
+    {bands.map(band => <BandEditor key={band.id} band={band} users={users} onSaved={refresh} />)}
+    <h3>Create band</h3>
+    <form onSubmit={create} className="band-edit-form">
       <input style={input} aria-label="Band name" placeholder="Band name" value={bandName} onChange={event => setBandName(event.target.value)} required minLength={2} maxLength={80} />
       <select style={input} aria-label="Band type" value={bandType} onChange={event => setBandType(event.target.value)}>
         <option value="standard">Standard</option><option value="cbtr">Performance / CBTR</option><option value="low_priority">Low priority</option>
       </select>
-      <select style={input} aria-label="Band leader" value={leaderId} onChange={event => setLeaderId(event.target.value)} required>
-        <option value="">Choose approved leader</option>
-        {users.map(user => <option key={user.id} value={user.id}>{user.display_name} {user.telegram_username ? `(@${user.telegram_username})` : ''}</option>)}
-      </select>
+      <LeaderSelect users={users} value={leaderId} onChange={setLeaderId} label="Band leader" />
       <button style={button} disabled={busy}>Create band</button>
     </form>
 

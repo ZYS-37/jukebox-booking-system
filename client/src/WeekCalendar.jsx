@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './auth/api'
 import { useAuth } from './auth/AuthProvider'
+import { labelledDate } from './dateLabels'
 import './BookingCalendar.css'
 
 const TIMES = ['07:00', '09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00']
@@ -100,6 +101,19 @@ export default function BookingCalendar() {
       slot_times: blockTimes, label: blockLabel })
     if (result) { setBlockTimes([]); setBlockLabel('') }
   }
+  const approvedRequests = requests.filter(request =>
+    request.status === 'approved' && request.booking_status === 'confirmed' &&
+    Date.parse(request.slot_date + 'T' + request.slot_time + ':00+08:00') > Date.now())
+  const activePendingRequests = requests.filter(request =>
+    request.status === 'pending' &&
+    Date.parse(request.slot_date + 'T' + request.slot_time + ':00+08:00') > Date.now())
+  const otherRequests = requests.filter(request =>
+    !approvedRequests.includes(request) && !activePendingRequests.includes(request))
+  const requestGroups = [
+    ['Approved bookings', approvedRequests],
+    ['Pending bookings', activePendingRequests],
+    ['Other bookings', otherRequests]
+  ]
   return <section className="booking-calendar" aria-labelledby="booking-calendar-title">
     <div className="booking-calendar-heading">
       <div><h2 id="booking-calendar-title">Practice room calendar</h2>
@@ -155,7 +169,7 @@ export default function BookingCalendar() {
       </div>)}
     </div></div>}
     {selected && <div className="booking-selection">
-      <h3>{selected.date} at {selected.time}</h3>
+      <h3>{labelledDate(selected.date)} at {selected.time}</h3>
       {selectedBooking && <p>Confirmed for <strong>{selectedBooking.booked_for || selectedBooking.band_name || 'Booked'}</strong>.</p>}
       {selectedBlock && <p>Blocked for <strong>{selectedBlock.label}</strong>.</p>}
       {selectedBlock && user.role === 'admin' && <button disabled={busy} onClick={() => {
@@ -213,13 +227,16 @@ export default function BookingCalendar() {
         onClick={createBlock}>Block selected slots</button>
     </div>}
     <h3>My requests</h3>
-    {requests.length ? <ul className="booking-request-list">{requests.map(request =>
-      <li key={request.id}><strong>{request.slot_date} {request.slot_time}</strong> · {request.band_name || 'Individual'} · {request.status.replaceAll('_', ' ')}
-        {request.status === 'approved' && request.booking_status && request.booking_status !== 'confirmed' &&
-          <span> · booking {request.booking_status.replaceAll('_', ' ')}</span>}
-        {request.decision_reason && <span> · {request.decision_reason}</span>}
-        {request.status === 'pending' && Date.parse(`${request.slot_date}T${request.slot_time}:00+08:00`) > Date.now() &&
-          <button disabled={busy} onClick={() => act(`/booking-requests/${request.id}/withdraw`)}>Withdraw</button>}
-      </li>)}</ul> : <p>No requests for this week.</p>}
+    {requests.length ? requestGroups.map(([title, items]) => <div className="booking-request-group" key={title}>
+      <h4>{title} <span>({items.length})</span></h4>
+      {items.length ? <ul className="booking-request-list">{items.map(request =>
+        <li key={request.id}><strong>{labelledDate(request.slot_date)} {request.slot_time}</strong> · {request.band_name || 'Individual'} · {request.status.replaceAll('_', ' ')}
+          {request.status === 'approved' && request.booking_status && request.booking_status !== 'confirmed' &&
+            <span> · booking {request.booking_status.replaceAll('_', ' ')}</span>}
+          {request.decision_reason && <span> · {request.decision_reason}</span>}
+          {request.status === 'pending' && Date.parse(request.slot_date + 'T' + request.slot_time + ':00+08:00') > Date.now() &&
+            <button disabled={busy} onClick={() => act('/booking-requests/' + request.id + '/withdraw')}>Withdraw</button>}
+        </li>)}</ul> : <p>None this week.</p>}
+    </div>) : <p>No requests for this week.</p>}
   </section>
 }

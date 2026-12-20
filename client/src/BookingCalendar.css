@@ -33,6 +33,10 @@
 .booking-selection h3 { margin-top: 0; }
 .booking-request-list { padding-left: 1.2rem; }
 .booking-request-list li { margin: .5rem 0; }
+.booking-request-group { margin-top: .9rem; padding: .65rem .8rem; border: 1px solid #e9d3ad; border-radius: .6rem; background: #fffaf0; }
+.booking-request-group h4 { margin: 0; }
+.booking-request-group h4 span { color: #596277; font-weight: 400; }
+.booking-request-group p { margin: .35rem 0 0; color: #596277; font-size: .88rem; }
 .booking-request-list button { margin-left: .5rem; }
 .booking-block-times { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .7rem 0; }
 .booking-block-times label { white-space: nowrap; }

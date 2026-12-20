@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './auth/api'
+import { labelledDate } from './dateLabels'
 
 export default function AdminBookingRequests() {
   const [requests, setRequests] = useState([])
@@ -40,7 +41,7 @@ export default function AdminBookingRequests() {
     {!groups.size && <p>No pending future requests.</p>}
     {[...groups].map(([slot, entries]) => <article key={slot}
       style={{ border: '1px solid #aabbd0', borderRadius: 8, padding: 12, marginTop: 12 }}>
-      <h3 style={{ marginTop: 0 }}>{slot} Singapore time · {entries.length} request{entries.length === 1 ? '' : 's'}</h3>
+      <h3 style={{ marginTop: 0 }}>{labelledDate(entries[0].slot_date)} {entries[0].slot_time} Singapore time · {entries.length} request{entries.length === 1 ? '' : 's'}</h3>
       {entries.map(request => <div key={request.id}
         style={{ borderTop: '1px solid #d5dfe9', padding: '10px 0', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}><strong>{request.display_name}</strong>

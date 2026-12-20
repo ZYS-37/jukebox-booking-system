@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './auth/api'
+import { labelledDate, weekday } from './dateLabels'
 
 const TIMES = ['07:00', '09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00']
 const button = { padding: '8px 12px', marginTop: 10, borderRadius: 6, border: '1px solid #8193a7', background: '#fff', cursor: 'pointer' }
@@ -66,7 +67,7 @@ export default function BandBidding() {
         </select></label>
         <label>Target week{' '}<select style={input} value={week} onChange={event => setWeek(event.target.value)}>
           <option value="">Choose an open week</option>
-          {weeks.map(item => <option key={item.week} value={item.week}>{item.week} — {item.bidding_open ? 'open' : 'closed'}</option>)}
+          {weeks.map(item => <option key={item.week} value={item.week}>{labelledDate(item.week)} — {item.bidding_open ? 'open' : 'closed'}</option>)}
         </select></label>
       </div>
       {selectedWeek && <p>Bidding: <strong>{selectedWeek.bidding_open ? 'Open' : 'Closed'}</strong>. Deadline: {new Date(selectedWeek.deadline).toLocaleString('en-SG', { timeZone: 'Asia/Singapore' })} Singapore time.</p>}
@@ -75,6 +76,7 @@ export default function BandBidding() {
           <strong>Rank {index + 1}</strong>{' '}
           <input style={input} type="date" aria-label={`Rank ${index + 1} date`} value={choice.slot_date}
             onChange={event => updateChoice(index, 'slot_date', event.target.value)} required />
+          <span className="band-bid-weekday" aria-live="polite">{weekday(choice.slot_date)}</span>
           <select style={input} aria-label={`Rank ${index + 1} time`} value={choice.slot_time}
             onChange={event => updateChoice(index, 'slot_time', event.target.value)}>
             {TIMES.map(time => <option key={time} value={time}>{time}</option>)}

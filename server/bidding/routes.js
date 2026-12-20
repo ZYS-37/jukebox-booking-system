@@ -2,7 +2,7 @@ const express = require('express')
 const { sameOrigin, requireAdmin, requireApproved } = require('../auth/guards')
 const { dispatchOutbox } = require('../outboxWorker')
 const {
-  BiddingError, listWeeks, openWindow, closeWindow, createBand,
+  BiddingError, listWeeks, openWindow, closeWindow, createBand, updateBand,
   listBands, submitBids, listBids, listBookings
 } = require('./service')
 const { createPreview, getRun, overrideResult, finalizeRun } = require('./allocation')
@@ -56,6 +56,15 @@ router.post('/admin/bands', sameOrigin, requireAdmin, asyncRoute(async (req, res
     name: req.body?.name, bandType: req.body?.band_type,
     leaderUserId: req.body?.leader_user_id, actorId: req.actor.id
   }) })
+}))
+
+router.put('/admin/bands/:id', sameOrigin, requireAdmin, asyncRoute(async (req, res) => {
+  const band = await updateBand({
+    bandId: req.params.id, name: req.body?.name, bandType: req.body?.band_type,
+    leaderUserId: req.body?.leader_user_id, actorId: req.actor.id
+  })
+  await dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
+  res.json({ band })
 }))
 
 router.post('/admin/bidding-windows/:week/open', sameOrigin, requireAdmin, asyncRoute(async (req, res) => {

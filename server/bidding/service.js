@@ -3,6 +3,7 @@ const { pool, withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 const { SLOT_TIMES, addDays, mondayOf, isMonday, deadlineFor, weekStartFor } = require('./dates')
 const { lockSlot } = require('../booking/slotLock')
+const { bookingSync } = require('../calendar/outbox')
 
 class BiddingError extends Error {
   constructor(message, status = 400) { super(message); this.status = status }
@@ -12,6 +13,14 @@ const VALUES = {
   standard: [3, 2, 1], cbtr: [4, 3, 2], low_priority: [2, 1, 0]
 }
 function bidValue(rank, bandType) { return VALUES[bandType]?.[rank - 1] }
+function bandFields({ name, bandType, leaderUserId }) {
+  const cleanName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : ''
+  if (cleanName.length < 2 || cleanName.length > 80 || !Object.hasOwn(VALUES, bandType) ||
+      !/^[1-9]\d*$/.test(String(leaderUserId))) {
+    throw new BiddingError('Enter a band name, type, and approved leader.')
+  }
+  return { cleanName }
+}
 
 async function requireAdmin(client, actorId) {
   const result = await client.query(
@@ -109,11 +118,7 @@ async function closeWindow(week, actorId) {
 }
 
 async function createBand({ name, bandType, leaderUserId, actorId }) {
-  const cleanName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : ''
-  if (cleanName.length < 2 || cleanName.length > 80 || !Object.hasOwn(VALUES, bandType) ||
-      !/^[1-9]\d*$/.test(String(leaderUserId))) {
-    throw new BiddingError('Enter a band name, type, and approved leader.')
-  }
+  const { cleanName } = bandFields({ name, bandType, leaderUserId })
   return withTransaction(async client => {
     await requireAdmin(client, actorId)
     const leader = await client.query(
@@ -135,6 +140,86 @@ async function createBand({ name, bandType, leaderUserId, actorId }) {
       [band.rows[0].id, leaderUserId]
     )
     return band.rows[0]
+  })
+}
+
+async function updateBand({ bandId, name, bandType, leaderUserId, actorId }) {
+  if (!/^[1-9]\d*$/.test(String(bandId))) throw new BiddingError('Invalid band ID.')
+  const { cleanName } = bandFields({ name, bandType, leaderUserId })
+  return withTransaction(async client => {
+    await requireAdmin(client, actorId)
+    const bidWeeks = await client.query(
+      'SELECT DISTINCT target_week_monday::text AS week FROM bids WHERE band_id = $1 ' +
+        'ORDER BY week', [bandId]
+    )
+    for (const row of bidWeeks.rows) {
+      await client.query(
+        'SELECT id FROM booking_weeks WHERE target_week_monday = $1 FOR UPDATE', [row.week]
+      )
+    }
+    const current = await client.query(
+      'SELECT id, name, band_type, leader_user_id FROM bands WHERE id = $1 AND is_active = TRUE FOR UPDATE', [bandId]
+    )
+    const band = current.rows[0]
+    if (!band) throw new BiddingError('Active band not found.', 404)
+    const leader = await client.query(
+      "SELECT id FROM users WHERE id = $1 AND status = 'approved' FOR UPDATE", [leaderUserId]
+    )
+    if (!leader.rows[0]) throw new BiddingError('Leader must have an approved account.', 409)
+    const leaderChanged = String(band.leader_user_id) !== String(leaderUserId)
+    if (leaderChanged) {
+      const pending = await client.query(
+        "SELECT id FROM booking_requests WHERE band_id = $1 AND status = 'pending' " +
+          "AND (slot_date + slot_time) AT TIME ZONE 'Asia/Singapore' > NOW() LIMIT 1", [bandId]
+      )
+      if (pending.rows[0]) throw new BiddingError('Resolve pending band requests before changing the leader.', 409)
+    }
+    let updated
+    try {
+      updated = await client.query(
+        'UPDATE bands SET name = $2, band_type = $3, leader_user_id = $4 ' +
+          'WHERE id = $1 RETURNING id, name, band_type, leader_user_id',
+        [bandId, cleanName, bandType, leaderUserId]
+      )
+    } catch (error) {
+      if (error.code === '23505') throw new BiddingError('A band with that name already exists.', 409)
+      throw error
+    }
+    if (leaderChanged) {
+      await client.query(
+        "UPDATE band_members SET member_role = 'member' WHERE band_id = $1 AND member_role = 'leader'",
+        [bandId]
+      )
+      await client.query(
+        "INSERT INTO band_members (band_id, user_id, member_role) VALUES ($1, $2, 'leader') " +
+          "ON CONFLICT (band_id, user_id) DO UPDATE SET member_role = 'leader'",
+        [bandId, leaderUserId]
+      )
+    }
+    if (band.band_type !== bandType || band.name !== cleanName || leaderChanged) {
+      await client.query(
+        "UPDATE allocation_runs SET status = 'superseded' WHERE status = 'draft' " +
+          'AND target_week_monday IN (SELECT target_week_monday FROM bids WHERE band_id = $1)', [bandId]
+      )
+    }
+    if (band.band_type !== bandType) {
+      await client.query(
+        'UPDATE bids SET bid_value = CASE preference_rank WHEN 1 THEN $2 WHEN 2 THEN $3 ELSE $4 END ' +
+          'WHERE band_id = $1 AND NOT EXISTS (SELECT 1 FROM allocation_runs a ' +
+          "WHERE a.target_week_monday = bids.target_week_monday AND a.status = 'finalized')",
+        [bandId, ...VALUES[bandType]]
+      )
+    }
+    if (band.name !== cleanName) {
+      const bookings = await client.query(
+        "SELECT id FROM bookings WHERE band_id = $1 AND status = 'confirmed' " +
+          "AND slot_date >= (NOW() AT TIME ZONE 'Asia/Singapore')::date ORDER BY id", [bandId]
+      )
+      for (const booking of bookings.rows) {
+        await bookingSync(client, booking.id, 'band-name:' + crypto.randomUUID())
+      }
+    }
+    return updated.rows[0]
   })
 }
 
@@ -265,5 +350,5 @@ async function listBookings(week) {
 
 module.exports = {
   BiddingError, bidValue, requireAdmin, listWeeks, openWindow, closeWindow,
-  createBand, listBands, validateChoices, submitBids, listBids, listBookings
+  createBand, updateBand, listBands, validateChoices, submitBids, listBids, listBookings
 }

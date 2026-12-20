@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './auth/api'
+import { useAuth } from './auth/AuthProvider'
 
 const button = { padding: '8px 12px', marginTop: 8, borderRadius: 6, border: '1px solid #8a99a8', background: '#fff', cursor: 'pointer' }
 
 export default function AdminAccounts() {
+  const { user } = useAuth()
   const [approved, setApproved] = useState([])
   const [suspended, setSuspended] = useState([])
   const [busy, setBusy] = useState(null)
@@ -35,6 +37,21 @@ export default function AdminAccounts() {
       await refresh()
     } catch (problem) { setError(problem.message) } finally { setBusy(null) }
   }
+  const changeRole = async account => {
+    const action = account.role === 'admin' ? 'revoke' : 'grant'
+    if (!window.confirm(`${action === 'grant' ? 'Grant' : 'Revoke'} admin status ${action === 'grant' ? 'to' : 'from'} ${account.display_name}?`)) return
+    setBusy(account.id)
+    setError('')
+    setNotice('')
+    try {
+      const result = await apiFetch(`/admin/users/${account.id}/admin-role`, {
+        method: 'POST', body: JSON.stringify({ action })
+      })
+      if (Number(account.id) === Number(user.id)) { window.location.reload(); return }
+      setNotice(`${account.display_name}: ${result.role}. They can refresh the app to see the change.`)
+      await refresh()
+    } catch (problem) { setError(problem.message) } finally { setBusy(null) }
+  }
 
   const list = (items, action) => items.map(account => <article key={account.id}
     style={{ border: '1px solid #cbd3dc', borderRadius: 8, padding: 12, marginTop: 10 }}>
@@ -43,6 +60,8 @@ export default function AdminAccounts() {
     <button style={button} disabled={busy === account.id} onClick={() => change(account, action)}>
       {action === 'suspend' ? 'Suspend account' : 'Restore account'}
     </button>
+    {action === 'suspend' && <button style={{ ...button, marginLeft: 8 }} disabled={busy === account.id}
+      onClick={() => changeRole(account)}>{account.role === 'admin' ? 'Revoke admin' : 'Grant admin'}</button>}
   </article>)
 
   return <section aria-labelledby="accounts-title" style={{ marginTop: 32 }}>

@@ -1,7 +1,7 @@
 const express = require('express')
 const { pool } = require('../db')
 const { sameOrigin, requireAdmin } = require('../auth/guards')
-const { ApprovalError, decideApproval, changeAccountStatus } = require('./service')
+const { ApprovalError, decideApproval, changeAccountStatus, changeAdminRole } = require('./service')
 const { dispatchOutbox } = require('../outboxWorker')
 
 const router = express.Router()
@@ -47,6 +47,12 @@ router.post('/users/:id/status', sameOrigin, requireAdmin, asyncRoute(async (req
   })
   await dispatchOutbox({ limit: 8 }).catch(error => console.error('Immediate outbox dispatch failed:', error))
   res.json(result)
+}))
+
+router.post('/users/:id/admin-role', sameOrigin, requireAdmin, asyncRoute(async (req, res) => {
+  res.json(await changeAdminRole({
+    userId: req.params.id, actorUserId: req.actor.id, action: req.body?.action
+  }))
 }))
 
 router.use((error, req, res, next) => {

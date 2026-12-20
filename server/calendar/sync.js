@@ -26,10 +26,12 @@ async function insertOnce(api, id, summary, date, time, description) {
   try {
     await api.events.insert({ calendarId: process.env.GOOGLE_CALENDAR_ID,
       requestBody: { id, summary, description, ...eventTime(date, time) } })
+    return false
   } catch (error) {
     if (code(error) !== 409) throw error
     const existing = await api.events.get({ calendarId: process.env.GOOGLE_CALENDAR_ID, eventId: id })
     if (existing.data.status === 'cancelled') throw new Error('Calendar event ID is cancelled; operator review required.')
+    return true
   }
 }
 async function deleteOnce(api, id) {
@@ -49,8 +51,10 @@ async function syncBooking(bookingId) {
   const api = calendar()
   try {
     if (booking.status === 'confirmed') {
-      await insertOnce(api, id, `Practice room: ${booking.band_name || booking.user_name}`,
+      const existed = await insertOnce(api, id, `Practice room: ${booking.band_name || booking.user_name}`,
         booking.slot_date, booking.slot_time, `Jukebox booking #${bookingId}`)
+      if (existed) await api.events.patch({ calendarId: process.env.GOOGLE_CALENDAR_ID, eventId: id,
+        requestBody: { summary: `Practice room: ${booking.band_name || booking.user_name}` } })
       await pool.query(`UPDATE bookings SET google_calendar_event_id = $2,
         calendar_sync_status = 'synced', calendar_sync_error = NULL WHERE id = $1`, [bookingId, id])
     } else {

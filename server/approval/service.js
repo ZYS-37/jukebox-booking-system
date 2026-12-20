@@ -1,3 +1,4 @@
+const crypto = require('crypto')
 const { withTransaction } = require('../db')
 const { appendOutboxEvent } = require('../outbox')
 
@@ -133,4 +134,47 @@ async function changeAccountStatus({ userId, actorUserId, action, source, reason
   })
 }
 
-module.exports = { ApprovalError, decideApproval, changeAccountStatus }
+async function changeAdminRole({ userId, actorUserId, action }) {
+  if (!/^[1-9]\d*$/.test(String(userId)) || !['grant', 'revoke'].includes(action)) {
+    throw new ApprovalError('Invalid admin role action.')
+  }
+  return withTransaction(async client => {
+    const actor = await client.query(
+      "SELECT id FROM users WHERE id = $1 AND role = 'admin' AND status = 'approved' FOR UPDATE",
+      [actorUserId]
+    )
+    if (!actor.rows[0]) throw new ApprovalError('Approved admin access required.', 403)
+    const target = await client.query(
+      'SELECT id, role, status FROM users WHERE id = $1 FOR UPDATE', [userId]
+    )
+    const user = target.rows[0]
+    if (!user) throw new ApprovalError('Account not found.', 404)
+    if (user.status !== 'approved') throw new ApprovalError('Only approved accounts can hold admin status.', 409)
+    if (action === 'grant' && user.role === 'admin') {
+      return { userId: user.id, role: 'admin', alreadyDecided: true }
+    }
+    if (action === 'revoke' && user.role !== 'admin') {
+      return { userId: user.id, role: user.role, alreadyDecided: true }
+    }
+    if (action === 'revoke' && String(user.id) === String(actorUserId)) {
+      const others = await client.query(
+        "SELECT id FROM users WHERE role = 'admin' AND status = 'approved' AND id <> $1 " +
+          'ORDER BY id FOR UPDATE', [user.id]
+      )
+      if (!others.rows.length) throw new ApprovalError('Assign another active admin before revoking your own admin status.', 409)
+    }
+    const leader = action === 'revoke' ? await client.query(
+      'SELECT id FROM bands WHERE leader_user_id = $1 AND is_active = TRUE LIMIT 1', [user.id]
+    ) : null
+    const role = action === 'grant' ? 'admin' : leader?.rows[0] ? 'band' : 'individual'
+    await client.query('UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2', [role, user.id])
+    await appendOutboxEvent(client, {
+      type: 'user.admin_role_changed', aggregateId: user.id,
+      deduplicationKey: 'admin-role:' + user.id + ':' + crypto.randomUUID(),
+      payload: { userId: user.id, actorUserId, previousRole: user.role, role }
+    })
+    return { userId: user.id, role, alreadyDecided: false }
+  })
+}
+
+module.exports = { ApprovalError, decideApproval, changeAccountStatus, changeAdminRole }
