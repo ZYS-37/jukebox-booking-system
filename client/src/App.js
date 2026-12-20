@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import AdminApprovals from './AdminApprovals'
 import AdminAccounts from './AdminAccounts'
+import AdminBands from './AdminBands'
 import AdminBandCycle from './AdminBandCycle'
 import AdminBookingRequests from './AdminBookingRequests'
 import AdminHolidayWeeks from './AdminHolidayWeeks'
@@ -94,7 +95,7 @@ function Content() {
       <div className="jukebox-dashboard-sections">
         <div id="calendar"><WeekCalendar /></div>
         <div id="bands"><BandBidding /></div>
-        {user.role === 'admin' && <div id="admin-tools" className="jukebox-admin-sections"><div className="jukebox-admin-heading"><span className="jukebox-eyebrow">Management</span><h2>Admin tools</h2></div><AdminBookingRequests /><AdminHolidayWeeks /><AdminBandCycle /><AdminApprovals /><AdminAccounts /><AdminIntegrations /></div>}
+        {user.role === 'admin' && <div id="admin-tools" className="jukebox-admin-sections"><div className="jukebox-admin-heading"><span className="jukebox-eyebrow">Management</span><h2>Admin tools</h2></div><AdminBookingRequests /><AdminHolidayWeeks /><AdminBands /><AdminBandCycle /><AdminApprovals /><AdminAccounts /><AdminIntegrations /></div>}
       </div>
     </main>}
   </div>
