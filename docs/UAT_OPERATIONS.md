@@ -148,6 +148,8 @@ For Google Calendar, use a dedicated UAT calendar. Share it with the service acc
 
 Slice 6 deployment checkpoint: commit `8f04d00` passed disposable PostgreSQL [CI run 50506080581](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50506080581). The additive slot-block migration completed on live UAT and `db:check-schema` found 19 tables. The API and frontend readiness endpoints returned 200, and the frontend served the new build. Reconciliation queued four existing bookings; a read-only UAT query found four `calendar.*` events pending because the Calendar credentials are not configured yet. The user chose their Google account to own the dedicated UAT Calendar.
 
+Calendar connection closeout: the user created and shared the dedicated UAT Calendar and redeployed the API with its service account settings. A protected worker run delivered the four queued booking sync jobs. Read-only UAT checks found four bookings `synced` and no failed Calendar events. A reversible live test used `2027-02-01` 07:00, which had no booking, pending request, or block: `calendar:smoke-live-block` created an event block, observed successful Calendar creation, removed the block, and observed successful Calendar deletion. No active test block remains; six Calendar jobs are delivered. Use the script only with explicit `UAT_CALENDAR_TEST_DATE` and `UAT_CALENDAR_TEST_TIME` values for an unused slot at least 72 hours ahead. The full cross-client UAT script remains open.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

@@ -25,7 +25,8 @@
     "holiday:smoke-uat": "node scripts/smokeHolidayUat.js",
     "db:install-slot-blocks": "node scripts/installSlotBlocksUat.js",
     "blocks:smoke-uat": "node scripts/smokeSlotBlocksUat.js",
-    "calendar:queue-backfill": "node scripts/queueCalendarBackfill.js"
+    "calendar:queue-backfill": "node scripts/queueCalendarBackfill.js",
+    "calendar:smoke-live-block": "node scripts/smokeLiveCalendarBlockUat.js"
   },
   "keywords": [],
   "author": "",
