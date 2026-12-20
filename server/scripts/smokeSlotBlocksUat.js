@@ -6,6 +6,7 @@ const app = require('../index')
 const { pool } = require('../db')
 const { addDays } = require('../bidding/dates')
 const { requireUatEnvironment } = require('./uatGuard')
+const { dispatchOutbox } = require('../outboxWorker')
 
 function signedInitData(id, username) {
   const fields = { auth_date: String(Math.floor(Date.now() / 1000)),
@@ -77,7 +78,26 @@ async function run() {
   assert.equal(removed.body.status, 'removed')
   assert.equal((await post('/api/individual-booking-requests', resident,
     { slot_date: date, slot_time: '13:00' })).status, 201)
-  console.log('Event block conflict, atomicity, visibility, request and bid guards passed.')
+  const bookingsBeforeRetry = (await pool.query("SELECT COUNT(*)::int AS total FROM bookings WHERE status = 'confirmed'")).rows[0].total
+  const failedEvent = await pool.query(`INSERT INTO outbox_events
+    (event_type, aggregate_id, deduplication_key, next_attempt_at)
+    VALUES ('slice6.transient_failure', 'ci', $1, NOW() - INTERVAL '1 year') RETURNING id`,
+  [`ci-retry:${Date.now()}`])
+  const eventId = failedEvent.rows[0].id
+  process.env.OUTBOX_WORKER_ENABLED = 'true'
+  await dispatchOutbox({ limit: 1 })
+  assert.equal((await pool.query('SELECT status FROM outbox_events WHERE id = $1',
+    [eventId])).rows[0].status, 'failed')
+  assert.equal((await post(`/api/admin/integrations/${eventId}/retry`, resident)).status, 403)
+  assert.equal((await post(`/api/admin/integrations/${eventId}/retry`, admin)).body.status, 'pending')
+  await pool.query(`UPDATE outbox_events SET event_type = 'slot.availability_changed',
+    next_attempt_at = NOW() - INTERVAL '1 year' WHERE id = $1`, [eventId])
+  await dispatchOutbox({ limit: 1 })
+  assert.equal((await pool.query('SELECT status FROM outbox_events WHERE id = $1',
+    [eventId])).rows[0].status, 'delivered')
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS total FROM bookings WHERE status = 'confirmed'")).rows[0].total,
+    bookingsBeforeRetry)
+  console.log('Event blocks and failed outbox retry passed.')
   await pool.end()
 }
 run().catch(error => { console.error(error); process.exitCode = 1; pool.end() })
