@@ -150,6 +150,8 @@ Slice 6 deployment checkpoint: commit `8f04d00` passed disposable PostgreSQL [CI
 
 Calendar connection closeout: the user created and shared the dedicated UAT Calendar and redeployed the API with its service account settings. A protected worker run delivered the four queued booking sync jobs. Read-only UAT checks found four bookings `synced` and no failed Calendar events. A reversible live test used `2027-02-01` 07:00, which had no booking, pending request, or block: `calendar:smoke-live-block` created an event block, observed successful Calendar creation, removed the block, and observed successful Calendar deletion. No active test block remains; six Calendar jobs are delivered. Use the script only with explicit `UAT_CALENDAR_TEST_DATE` and `UAT_CALENDAR_TEST_TIME` values for an unused slot at least 72 hours ahead. The full cross-client UAT script remains open.
 
+The user visually confirmed that the `2026-12-31` 11:00 booking appears at the correct Singapore time in Google Calendar and that the temporary test block is absent.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

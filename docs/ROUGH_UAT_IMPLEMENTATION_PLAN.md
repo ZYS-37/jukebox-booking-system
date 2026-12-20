@@ -159,6 +159,8 @@ Implementation checkpoint (19 December 2026): commit `8f04d00` deployed queued C
 - Polish the calendar, bid selector, request status, and admin queue for narrow Telegram screens. Keep the same React routes functional on desktop.
 - Run the UAT script in section 11 on the deployed domains, using actual Telegram clients and the website. Record defects and fix those affecting core journeys before inviting users.
 
+The user visually confirmed that the `2026-12-31` 11:00 booking appears at the correct Singapore time in Google Calendar and that the temporary test block is absent.
+
 ## 11. UAT script and pass criteria
 
 Use distinct Telegram identities for one admin, one leader, two approved residents, and one unapproved resident. Use a future Week 0 with slots more than 72 hours away so timing cases can be tested. Capture the API response, database state, UI state, bot message, and Calendar state for each decision.
