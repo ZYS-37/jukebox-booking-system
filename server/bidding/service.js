@@ -204,7 +204,8 @@ async function updateBand({ bandId, name, bandType, leaderUserId, actorId }) {
     }
     if (band.band_type !== bandType) {
       await client.query(
-        'UPDATE bids SET bid_value = CASE preference_rank WHEN 1 THEN $2 WHEN 2 THEN $3 ELSE $4 END ' +
+        'UPDATE bids SET bid_value = CASE preference_rank WHEN 1 THEN $2::integer ' +
+          'WHEN 2 THEN $3::integer ELSE $4::integer END ' +
           'WHERE band_id = $1 AND NOT EXISTS (SELECT 1 FROM allocation_runs a ' +
           "WHERE a.target_week_monday = bids.target_week_monday AND a.status = 'finalized')",
         [bandId, ...VALUES[bandType]]
