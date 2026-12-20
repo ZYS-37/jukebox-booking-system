@@ -65,6 +65,12 @@
 .band-leader-select { display: grid; gap: .35rem; min-width: min(100%, 16rem); }
 .band-edit-form input, .band-edit-form select { margin: 0 !important; min-height: 2.5rem; width: 100%; }
 .band-edit-form > button { align-self: end; }
+.band-management-card { margin: 1rem 0; padding: 1rem; border: 1px solid #e9d3ad; border-radius: .85rem; background: #fffaf0; }
+.band-management-card h3 { margin: 0 0 .55rem; }
+.band-management-card .band-editor:first-of-type { border-top: 0; }
+.account-search { display: grid; gap: .35rem; max-width: 24rem; margin: .75rem 0 .25rem; }
+.account-search label { font-size: .82rem; font-weight: 600; }
+.account-search input { width: 100%; min-height: 2.6rem; padding: .6rem .75rem; border: 1px solid #d7c39f; background: #fffdf7; color: #09122c; }
 .band-bid-weekday { display: inline-block; min-width: 2.2rem; color: #596277; font-size: .85rem; font-weight: 600; }
 @media (max-width: 600px) {
   .jukebox-login { padding: 1.25rem 0; }

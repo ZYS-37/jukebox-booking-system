@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from './auth/api'
 import { useAuth } from './auth/AuthProvider'
 
@@ -8,21 +8,31 @@ export default function AdminAccounts() {
   const { user } = useAuth()
   const [approved, setApproved] = useState([])
   const [suspended, setSuspended] = useState([])
+  const [search, setSearch] = useState('')
+  const requestId = useRef(0)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  const refresh = async () => {
+  const refresh = async (term = search) => {
+    const currentRequest = ++requestId.current
+    const query = term.trim() ? '&q=' + encodeURIComponent(term.trim()) : ''
     try {
       const [active, paused] = await Promise.all([
-        apiFetch('/admin/users?status=approved'), apiFetch('/admin/users?status=suspended')
+        apiFetch('/admin/users?status=approved' + query),
+        apiFetch('/admin/users?status=suspended' + query)
       ])
+      if (currentRequest !== requestId.current) return
       setApproved(active.users)
       setSuspended(paused.users)
       setError('')
-    } catch (problem) { setError(problem.message) }
+    } catch (problem) { if (currentRequest === requestId.current) setError(problem.message) }
   }
-  useEffect(() => { refresh() }, [])
+  useEffect(() => {
+    requestId.current += 1
+    const timer = setTimeout(() => refresh(search), search ? 250 : 0)
+    return () => clearTimeout(timer)
+  }, [search])
 
   const change = async (account, action) => {
     if (action === 'suspend' && !window.confirm(`Suspend ${account.display_name}? Their active sessions will end.`)) return
@@ -66,12 +76,18 @@ export default function AdminAccounts() {
 
   return <section aria-labelledby="accounts-title" style={{ marginTop: 32 }}>
     <h2 id="accounts-title">Account status</h2>
-    <button style={button} onClick={refresh}>Refresh accounts</button>
+    <div className="account-search">
+      <label htmlFor="account-search">Search name or Telegram handle (optional)</label>
+      <input id="account-search" type="search" value={search}
+        onChange={event => setSearch(event.target.value)} maxLength={80}
+        placeholder="e.g. @username or display name" />
+    </div>
+    <button style={button} onClick={() => refresh()}>Refresh accounts</button>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <h3>Approved</h3>
-    {approved.length ? list(approved, 'suspend') : <p>No approved accounts.</p>}
-    <h3>Suspended</h3>
-    {suspended.length ? list(suspended, 'restore') : <p>No suspended accounts.</p>}
+    <h3>Approved ({approved.length})</h3>
+    {approved.length ? list(approved, 'suspend') : <p>{search ? 'No approved accounts match this search.' : 'No approved accounts.'}</p>}
+    <h3>Suspended ({suspended.length})</h3>
+    {suspended.length ? list(suspended, 'restore') : <p>{search ? 'No suspended accounts match this search.' : 'No suspended accounts.'}</p>}
   </section>
 }

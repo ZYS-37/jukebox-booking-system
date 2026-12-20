@@ -33,9 +33,15 @@ router.get('/users', requireAdmin, asyncRoute(async (req, res) => {
   if (!['approved', 'suspended'].includes(status)) {
     return res.status(400).json({ error: 'Choose approved or suspended accounts.' })
   }
+  const search = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  if (search.length > 80) return res.status(400).json({ error: 'Search must be 80 characters or less.' })
+  const handleSearch = search.startsWith('@') ? search.slice(1) : search
   const result = await pool.query(
     `SELECT id, telegram_user_id, telegram_username, display_name, role, status
-     FROM users WHERE status = $1 ORDER BY display_name, id LIMIT 100`, [status]
+     FROM users WHERE status = $1
+       AND ($2::text = '' OR position(lower($2) in lower(display_name)) > 0
+         OR ($3::text <> '' AND position(lower($3) in lower(COALESCE(telegram_username, ''))) > 0))
+     ORDER BY display_name, id LIMIT 100`, [status, search, handleSearch]
   )
   res.json({ users: result.rows.map(row => ({ ...row, telegram_user_id: String(row.telegram_user_id) })) })
 }))

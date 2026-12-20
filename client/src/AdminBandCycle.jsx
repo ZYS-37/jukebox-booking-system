@@ -176,17 +176,22 @@ export default function AdminBandCycle() {
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
 
-    <h3>Bands</h3>
-    {bands.map(band => <BandEditor key={band.id} band={band} users={users} onSaved={refresh} />)}
-    <h3>Create band</h3>
-    <form onSubmit={create} className="band-edit-form">
-      <input style={input} aria-label="Band name" placeholder="Band name" value={bandName} onChange={event => setBandName(event.target.value)} required minLength={2} maxLength={80} />
-      <select style={input} aria-label="Band type" value={bandType} onChange={event => setBandType(event.target.value)}>
-        <option value="standard">Standard</option><option value="cbtr">Performance / CBTR</option><option value="low_priority">Low priority</option>
-      </select>
-      <LeaderSelect users={users} value={leaderId} onChange={setLeaderId} label="Band leader" />
-      <button style={button} disabled={busy}>Create band</button>
-    </form>
+    <section className="band-management-card" aria-labelledby="manage-bands-title">
+      <h3 id="manage-bands-title">Manage bands</h3>
+      {bands.length ? bands.map(band => <BandEditor key={band.id} band={band} users={users} onSaved={refresh} />)
+        : <p>No active bands yet.</p>}
+    </section>
+    <section className="band-management-card" aria-labelledby="create-band-title">
+      <h3 id="create-band-title">Create band</h3>
+      <form onSubmit={create} className="band-edit-form">
+        <input style={input} aria-label="Band name" placeholder="Band name" value={bandName} onChange={event => setBandName(event.target.value)} required minLength={2} maxLength={80} />
+        <select style={input} aria-label="Band type" value={bandType} onChange={event => setBandType(event.target.value)}>
+          <option value="standard">Standard</option><option value="cbtr">Performance / CBTR</option><option value="low_priority">Low priority</option>
+        </select>
+        <LeaderSelect users={users} value={leaderId} onChange={setLeaderId} label="Band leader" />
+        <button style={button} disabled={busy}>Create band</button>
+      </form>
+    </section>
 
     <h3>Target week</h3>
     <label>Monday{' '}<input type="date" style={input} value={week} onChange={event => { setWeek(event.target.value); setRun(null) }} /></label>
