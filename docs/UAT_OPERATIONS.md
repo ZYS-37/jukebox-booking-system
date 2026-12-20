@@ -160,6 +160,10 @@ Calendar connection closeout: the user created and shared the dedicated UAT Cale
 
 The user visually confirmed that the `2026-12-31` 11:00 booking appears at the correct Singapore time in Google Calendar and that the temporary test block is absent.
 
+Slice 6 live transition checkpoint: individual request #8 for Tuesday `2027-01-19` 11:00 Singapore time was approved on the web, then cancelled by the owner after they saw the Calendar event. Booking #8 is `cancelled`, its Calendar sync is `deleted`, and the slot is free. Band request #9 for Tuesday `2027-01-19` 13:00 was approved on the web, then released by the leader after Calendar creation. Booking #9 is `released`, its Calendar sync is `deleted`, the slot is free, and the Telegram release message delivered. The user's retained Wednesday `2027-01-20` 13:00 band booking remains `confirmed` and `synced`. Disposable PostgreSQL [CI run 50572402701](https://github.com/ZYS-37/jukebox-booking-system/actions/runs/50572402701) passed a failed-outbox/admin-retry check.
+
+The user visually confirmed both temporary 19 January Calendar events are absent and the retained 20 January event remains. Final read-only UAT audit: no pending, processing, failed, or dead outbox events; five confirmed bookings synced; one cancelled and one released booking both deleted from Calendar; no active slot blocks. The final sign-off check is usability of the latest calendar and admin queue build in Telegram's narrow WebView and on desktop.
+
 ## Recovery notes
 
 - A failed schema installation should be investigated against the **new UAT database**. Do not run the baseline against an existing production database.

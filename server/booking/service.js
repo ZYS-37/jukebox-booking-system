@@ -104,10 +104,12 @@ async function listMine(actorId, week) {
   if (!isMonday(week)) throw new BookingError('Choose a valid Monday.')
   const result = await pool.query(`SELECT r.id, r.booking_type, r.band_id, b.name AS band_name,
     r.slot_date::text AS slot_date, left(r.slot_time::text, 5) AS slot_time,
-    r.status, r.booking_id, r.decision_reason, r.created_at, r.decided_at
+    r.status, r.booking_id, bk.status AS booking_status,
+    r.decision_reason, r.created_at, r.decided_at
     FROM booking_requests r LEFT JOIN bands b ON b.id = r.band_id
+    LEFT JOIN bookings bk ON bk.id = r.booking_id
     WHERE r.requester_user_id = $1 AND r.slot_date BETWEEN $2::date AND $2::date + 6
-    ORDER BY slot_date, slot_time, created_at DESC`, [actorId, week])
+    ORDER BY r.slot_date, r.slot_time, r.created_at DESC`, [actorId, week])
   return result.rows
 }
 async function listPending(week) {

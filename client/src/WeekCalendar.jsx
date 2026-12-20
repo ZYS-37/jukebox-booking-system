@@ -123,6 +123,7 @@ export default function BookingCalendar() {
       <span><i className="booking-legend-swatch booking-slot-blocked" />Event block</span>
       <span><i className="booking-legend-swatch booking-slot-booked" />Other booking / closed</span>
     </div>}
+    {week && <p className="booking-scroll-hint">Scroll sideways to see the full week.</p>}
     {week && <div className="booking-grid-scroll"><div className="booking-grid" role="grid" aria-label={`Practice slots for week of ${week}`}>
       <div className="booking-grid-corner" />
       {dates.map((date, i) => <div className="booking-grid-day" key={date}>{DAYS[i]}<small>{date.slice(5)}</small></div>)}
@@ -214,6 +215,8 @@ export default function BookingCalendar() {
     <h3>My requests</h3>
     {requests.length ? <ul className="booking-request-list">{requests.map(request =>
       <li key={request.id}><strong>{request.slot_date} {request.slot_time}</strong> · {request.band_name || 'Individual'} · {request.status.replaceAll('_', ' ')}
+        {request.status === 'approved' && request.booking_status && request.booking_status !== 'confirmed' &&
+          <span> · booking {request.booking_status.replaceAll('_', ' ')}</span>}
         {request.decision_reason && <span> · {request.decision_reason}</span>}
         {request.status === 'pending' && Date.parse(`${request.slot_date}T${request.slot_time}:00+08:00`) > Date.now() &&
           <button disabled={busy} onClick={() => act(`/booking-requests/${request.id}/withdraw`)}>Withdraw</button>}

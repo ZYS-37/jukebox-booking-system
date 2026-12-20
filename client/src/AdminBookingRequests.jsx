@@ -43,13 +43,13 @@ export default function AdminBookingRequests() {
       <h3 style={{ marginTop: 0 }}>{slot} Singapore time · {entries.length} request{entries.length === 1 ? '' : 's'}</h3>
       {entries.map(request => <div key={request.id}
         style={{ borderTop: '1px solid #d5dfe9', padding: '10px 0', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ flex: '1 1 180px' }}><strong>{request.display_name}</strong>
+        <div style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}><strong>{request.display_name}</strong>
           {request.band_name && <> for <strong>{request.band_name}</strong></>}<br />
-          <small>{request.telegram_username ? `@${request.telegram_username}` : `Telegram ID ${request.telegram_user_id}`} · request #{request.id}</small>
+          <small>{request.booking_type === 'band' ? 'Band' : 'Individual'} request · {request.telegram_username ? `@${request.telegram_username}` : `Telegram ID ${request.telegram_user_id}`} · #{request.id}</small>
         </div>
         <input aria-label={`Reason for request ${request.id}`} placeholder="Reason for rejection"
           value={reasons[request.id] || ''} onChange={e => setReasons(previous => ({ ...previous, [request.id]: e.target.value }))}
-          style={{ flex: '1 1 180px', padding: 8 }} />
+          style={{ flex: '1 1 180px', minWidth: 0, padding: 8 }} />
         <button disabled={busy} onClick={() => decide(request, 'approve')}>Approve</button>
         <button disabled={busy} onClick={() => decide(request, 'reject')}>Reject</button>
       </div>)}

@@ -23,7 +23,8 @@ export default function AdminIntegrations() {
     <button onClick={refresh}>Refresh delivery status</button>
     {error && <p role="alert">{error}</p>}
     {state && <p>{state.summary.map(item => `${item.status}: ${item.total}`).join(' · ') || 'No outstanding events.'}</p>}
-    {state?.events?.length > 0 && <ul>{state.events.map(event => <li key={event.id}>
+    {state?.events?.length > 0 && <ul>{state.events.map(event => <li key={event.id}
+      style={{ overflowWrap: 'anywhere' }}>
       <strong>{event.event_type}</strong> #{event.aggregate_id} · {event.status} · attempts {event.attempts}
       {event.last_error && <span> · {event.last_error}</span>}
       {['failed', 'dead'].includes(event.status) && <button disabled={busy}
